@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vicksmarket",
+  "main": "worker.js",
   "compatibility_date": "2026-04-01",
   "assets": {
     "directory": "."
@@ -9,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "vicks_market",
-      "database_id": "f4968bd4-4f39-4d29-a66f-0cd478f2ff30"
+      "database_id": "f4968bd4-4f39-4d29-a66f-0cd478f2f"
     }
   ],
   "ai": {
