@@ -4,13 +4,18 @@
   "main": "worker.js",
   "compatibility_date": "2026-04-01",
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "run_worker_first": [
+      "/api",
+      "/api/*"
+    ],
+    "binding": "ASSETS"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "vicks_market",
-      "database_id": "f4968bd4-4f39-4d29-a66f-0cd478f2ff30" 
+      "database_id": "f4968bd4-4f39-4d29-a66f-0cd478f2ff30"
     }
   ],
   "ai": {
