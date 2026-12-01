@@ -1,21 +1,21 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "vicksmarket",
+  "name": "vicksmarket-d1-test",
   "main": "worker.js",
   "compatibility_date": "2026-04-01",
   "assets": {
     "directory": ".",
+    "binding": "ASSETS",
     "run_worker_first": [
       "/api",
       "/api/*"
-    ],
-    "binding": "ASSETS"
+    ]
   },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "vicks_market",
-      "database_id": "f4968bd4-4f39-4d29-a66f-0cd478f2ff30"
+      "database_name": "vicks_market_test",
+      "database_id": "c6d05d39-8259-4734-aaf6-3433045f130d"
     }
   ],
   "ai": {
