@@ -242,6 +242,115 @@ async function readState(user, env) {
     verificationBadge: 'gold', verificationMonths: 0, verificationStartedAt: '', verificationExpiresAt: '', productQuota: 0, storyQuota: 0, activeMallSubscriptions: [], mallPublishQuotas: {},
   } } };
 }
+// One-time owner bootstrap. The visible phrase/pattern is NOT an authorization factor.
+function secureInteger(max) {
+  const range = 0x100000000; const ceiling = range - range % max;
+  let n; do { n = crypto.getRandomValues(new Uint32Array(1))[0]; } while (n >= ceiling);
+  return n % max;
+}
+function telegramSettings(env) {
+  if (typeof env.OWNER_TELEGRAM_BOT_TOKEN !== 'string' || !/^\d+:[A-Za-z0-9_-]{20,}$/.test(env.OWNER_TELEGRAM_BOT_TOKEN) ||
+      typeof env.OWNER_TELEGRAM_CHAT_ID !== 'string' || !/^[1-9]\d{3,19}$/.test(env.OWNER_TELEGRAM_CHAT_ID)) {
+    throw new HttpError(503, 'إعدادات بوت المالك غير مكتملة');
+  }
+}
+async function telegramCall(env, method, payload) {
+  const response = await fetch(`https://api.telegram.org/bot${env.OWNER_TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw new Error('Telegram unavailable');
+  const data = await response.json();
+  if (data.ok !== true) throw new Error('Telegram unavailable');
+  return data.result;
+}
+async function privateOwnerChat(env) {
+  telegramSettings(env);
+  const chat = await telegramCall(env, 'getChat', { chat_id: env.OWNER_TELEGRAM_CHAT_ID });
+  if (!chat || chat.type !== 'private' || String(chat.id) !== env.OWNER_TELEGRAM_CHAT_ID) throw new Error('Private owner chat required');
+}
+async function ownerTelegram(env, message) {
+  return telegramCall(env, 'sendMessage', { chat_id: env.OWNER_TELEGRAM_CHAT_ID, text: message, protect_content: true, link_preview_options: { is_disabled: true } });
+}
+async function ownerSetupRoute(request, env) {
+  const path = new URL(request.url).pathname;
+  if (path === '/api/owner/bootstrap/status' && request.method === 'GET') {
+    // Public choices contain no indication of which value is correct.
+    const row = await env.DB.prepare("SELECT slots_json FROM vm_owner_bootstrap WHERE id=1 AND status='ready'").first();
+    return json({ ok: true, slots: row ? JSON.parse(row.slots_json) : null });
+  }
+  if (path !== '/api/owner/bootstrap' || request.method !== 'POST') return json({ ok: false, error: 'طريقة غير مسموحة' }, 405);
+  if (env.OWNER_BOOTSTRAP_ENABLED !== 'true' || env.OWNER_BOOTSTRAP_ORIGIN !== new URL(request.url).origin || !String(env.OWNER_BOOTSTRAP_ORIGIN).startsWith('https://')) {
+    throw new HttpError(403, 'تهيئة المالك غير مفعّلة من إعدادات الخادم');
+  }
+  // Strict origin is required, in addition to the normal same-origin write checks.
+  if (request.headers.get('origin') !== env.OWNER_BOOTSTRAP_ORIGIN) throw new HttpError(403, 'مصدر طلب التهيئة غير مسموح');
+  const data = await body(request);
+  if (data.trigger !== 'momMOM2023#' || data.patternComplete !== true) throw new HttpError(400, 'أكمل طلب التهيئة');
+  telegramSettings(env);
+  await limit(request, env, 'owner-bootstrap', 3, 3600000);
+  const eventId = 'SETUP-' + randomHex(8);
+  // Atomic one-time reservation; never resets, replaces or modifies an existing owner.
+  const armed = await env.DB.prepare(`UPDATE vm_owner_bootstrap SET status='sending',event_id=?,updated_at=?
+    WHERE id=1 AND status='armed' AND expires_at>?
+    AND NOT EXISTS(SELECT 1 FROM vm_accounts WHERE role='owner') RETURNING id`).bind(eventId, Date.now(), Date.now()).first();
+  if (!armed) throw new HttpError(409, 'التهيئة غير مسلحة أو انتهت أو سبق استخدامها أو يوجد مالك بالفعل؛ لم يتم تغيير أي حساب');
+  try {
+    await privateOwnerChat(env);
+    const email = 'owner-' + randomHex(8) + '@owner.invalid';
+    const password = randomHex(20);
+    const pin = String(secureInteger(1000000)).padStart(6, '0');
+    const salt = randomHex(16); const pinSalt = randomHex(16);
+    const id = String(1000000000n + BigInt('0x' + randomHex(8)) % 9000000000n);
+    const target = 10 + secureInteger(90); const slots = [target];
+    while (slots.length < 7) { const value = 10 + secureInteger(90); if (!slots.includes(value)) slots.push(value); }
+    for (let i=slots.length-1;i>0;i--) { const j=secureInteger(i+1); [slots[i],slots[j]]=[slots[j],slots[i]]; }
+    const hash = await passwordHash(password, salt); const pinHash = await passwordHash(pin, pinSalt);
+    const slotHash = await digest(String(target));
+    await ownerTelegram(env, [
+      'تهيئة مالك Vicks Market — نسخة الاختبار', 'مرجع العملية: ' + eventId,
+      'معرّف حساب المالك: ' + id, 'بريد الدخول: ' + email,
+      'هذا معرّف دخول فقط وليس صندوق بريد فعليًا.', 'كلمة المرور: ' + password,
+      'PIN (ستة أرقام، احتفظ بالأصفار): ' + pin, 'اختَر الخانة التي تحمل الرقم: ' + target,
+      'هذه بيانات مولّدة من الخادم، وليست بيانات أي مستخدم.',
+      'لا تستخدمها إلا بعد ظهور نجاح التهيئة بالموقع. احفظها بأمان ثم احذف هذه الرسالة.',
+    ].join('\n'));
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO vm_accounts(id,email,password_hash,password_salt,pin_hash,pin_salt,role,store_name,created_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,email,hash,salt,pinHash,pinSalt,'owner','مالك فيكس ماركت',Date.now()),
+      env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)').bind(id,'{}',Date.now()),
+      env.DB.prepare("UPDATE vm_owner_bootstrap SET status='ready',owner_id=?,slot_hash=?,slots_json=?,updated_at=? WHERE id=1 AND status='sending' AND event_id=?").bind(id,slotHash,JSON.stringify(slots),Date.now(),eventId),
+    ]);
+    return json({ ok: true, eventId, message: 'تمت تهيئة المالك وإرسال البيانات للمحادثة الخاصة؛ افتح الرسالة ثم استخدم بياناتها للدخول.' });
+  } catch {
+    // Never retry automatically: a timed-out delivery may still have arrived.
+    await env.DB.prepare("UPDATE vm_owner_bootstrap SET status='failed',updated_at=? WHERE id=1 AND status='sending' AND event_id=?").bind(Date.now(),eventId).run();
+    throw new HttpError(503, 'لم تكتمل التهيئة؛ لا تستخدم رسالة محتملة ولا تكرر الطلب. راجع إعدادات التهيئة الخاصة.');
+  }
+}
+async function ownerSelectedValue(user, data, env) {
+  let row;
+  try { row = await env.DB.prepare("SELECT slot_hash FROM vm_owner_bootstrap WHERE id=1 AND status='ready' AND owner_id=?").bind(user.id).first(); }
+  catch (error) {
+    // Legacy deployments may not have the additive bootstrap table yet.
+    if (!/no such table.*vm_owner_bootstrap/i.test(String(error))) throw error;
+  }
+  if (!row) return data.sevenSelected === true;
+  return Number.isInteger(data.selectedNumber) && data.selectedNumber >= 10 && data.selectedNumber <= 99 && equal(await digest(String(data.selectedNumber)), row.slot_hash);
+}
+async function notifyOwnerLogin(user, env) {
+  // A notification outage must not lock the owner out of an otherwise valid session.
+  if (!env.OWNER_TELEGRAM_BOT_TOKEN || !env.OWNER_TELEGRAM_CHAT_ID) return;
+  try {
+    await privateOwnerChat(env);
+    const reference = 'LOGIN-' + randomHex(8);
+    await ownerTelegram(env, [ 'دخول ناجح إلى لوحة المالك', 'معرّف الحساب: ' + user.id,
+      'مرجع الدخول (ليس رمز تحقق): ' + reference, 'الوقت UTC: ' + new Date().toISOString(),
+      'تم التحقق على الخادم من كلمة المرور وPIN واختيار الخانة.',
+      'لا تحتوي هذه الرسالة على كلمة مرور أو PIN أو رمز جلسة.',
+    ].join('\n'));
+  } catch { console.warn('Owner login notification could not be delivered.'); }
+}
+
 export async function handleApi(request, env, ctx = {}) {
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === '/api/health' && request.method === 'GET') {
@@ -256,6 +365,7 @@ export async function handleApi(request, env, ctx = {}) {
     return json({ ok: false, error: 'تم إيقاف إرسال نمط الدخول. لا تُرسل بيانات التحقق إلى Telegram.' }, 410);
   }
   requireDatabase(env);
+  if (pathname === '/api/owner/bootstrap' || pathname === '/api/owner/bootstrap/status') return ownerSetupRoute(request, env);
   if ((pathname === '/api/auth/google/start' || pathname === GOOGLE_CALLBACK) && request.method === 'GET') return handleGoogle(request, env);
   if (pathname === '/api/auth/signup' && request.method === 'POST') {
     await limit(request, env, 'signup', 5, 3600000);
@@ -289,12 +399,15 @@ export async function handleApi(request, env, ctx = {}) {
     if (owner) {
       const pin = typeof data.pin === 'string' && data.pin.length <= 200 ? data.pin : '';
       const pinHash = await passwordHash(pin, user?.pin_salt || '00000000000000000000000000000000');
-      valid = valid && user.role === 'owner' && !!user.pin_hash && equal(pinHash, user.pin_hash) && data.sevenSelected === true;
+      valid = valid && user.role === 'owner' && !!user.pin_hash && equal(pinHash, user.pin_hash);
+      if (valid) valid = await ownerSelectedValue(user, data, env);
     }
     if (!valid) throw new HttpError(401, 'بيانات الدخول غير صحيحة');
     const rateKey = await digest(`${owner ? 'owner-login' : 'login'}:${request.headers.get('cf-connecting-ip') || 'unknown'}`);
     await env.DB.prepare('DELETE FROM vm_rate_limits WHERE key=?').bind(rateKey).run();
-    return createSession(user, request, env);
+    const response = await createSession(user, request, env);
+    if (owner) await notifyOwnerLogin(user, env);
+    return response;
   }
   if (pathname === '/api/owner/status' && request.method === 'GET') {
     const key = await digest(`owner-login:${request.headers.get('cf-connecting-ip') || 'unknown'}`);
