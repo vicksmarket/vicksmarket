@@ -8,7 +8,7 @@ export const PUBLISH_MALLS = [
  {id:'mall-of-arabia',name:'MALL OF ARABIA',cost:10},
  {id:'americana-plaza',name:'AMERICANA PLAZA',cost:8},
  {id:'used-shelf',name:'رف المستعمل',cost:5},
- ...Array.from({length:10},(_,i)=>({id:'nameless-shelf-'+(i+1),name:'VICSMARKET • الرف '+(i+1),cost:0})),
+ ...Array.from({length:10},(_,i)=>({id:'nameless-shelf-'+(i+1),name:'VICKS MARKET • الرف '+(i+1),cost:0})),
 ];
 const CATEGORIES=['إلكترونيات','ملابس وأزياء','عطور وتجميل','منزل ومطبخ','السوبر ماركت','أخرى'];
 const LIMITS={image:8*1024*1024,video:40*1024*1024,audio:12*1024*1024};

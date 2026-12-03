@@ -1,7 +1,8 @@
+import { handleCommunity, communityReady, communityMaintenance } from './community-server.js';
 import { deletionTableExists, accountDeletion, purgeAccount, runDeletionMaintenance, handleAccountDeletion } from './account-deletion-server.js';
 import { handlePublishing } from './publishing-server.js';
 // Cloudflare Worker + existing env.DB (D1). No database/API secrets in browser code.
-export const LEGAL_VERSION = '2026-12-01.v2';
+export const LEGAL_VERSION = '2026-12-01.v3';
 function legalConsent(data,method='password'){
   if(data.privacyAccepted!==true||data.legalVersion!==LEGAL_VERSION)throw new HttpError(428,'يلزم الموافقة على شروط الاستخدام والاطلاع على سياسة الخصوصية بالنسخة الحالية لإنشاء الحساب.');
   return {accepted:true,version:LEGAL_VERSION,acceptedAt:Date.now(),method};
@@ -257,7 +258,7 @@ async function readState(user, env) {
   // Only these public, editable profile fields can come from the snapshot.
   const profile = {};
   for (const name of ['telegram', 'bio', 'avatar', 'city']) if (typeof data.profile?.[name] === 'string') profile[name] = data.profile[name];
-  return { ...data, profile: { city: '', ...profile, ...publicAccount(user), points: user.points, walletBalance: 0, tier: 'عادي', vipState: {
+  return { ...data, profile: { city: '', bio:'', telegram:'', avatar:'', ...profile, ...publicAccount(user), points: user.points, walletBalance: 0, tier: 'عادي', vipState: {
     verificationBadge: 'gold', verificationMonths: 0, verificationStartedAt: '', verificationExpiresAt: '', productQuota: 0, storyQuota: 0, activeMallSubscriptions: [], mallPublishQuotas: {},
   } } };
 }
@@ -639,6 +640,14 @@ export async function handleApi(request, env, ctx = {}) {
     return handlePublishing(request,env,{HttpError,json,body,text,session,limit,randomHex,digest,readState});
   }
   if(['/api/account/deletion','/api/account/deletion/request'].includes(pathname))return handleAccountDeletion(request,env,{HttpError,json,session,body,limit,passwordHash,equal,digest});
+  if(pathname.startsWith('/api/community/'))return handleCommunity(request,env,{HttpError,json,session,body,text,limit,randomHex});
+  if(pathname==='/api/owner/operations'&&request.method==='GET'){
+    const u=await session(request,env);if(u.role!=='owner')throw new HttpError(403,'هذه الصفحة للمالك فقط');
+    const schema=await deletionTableExists(env),heartbeat=schema?await env.DB.prepare('SELECT last_success_at FROM vm_deletion_maintenance WHERE id=1').first():null;
+    const last=heartbeat?.last_success_at||null;
+    const tables=new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(x=>x.name));
+    return json({ok:true,checkedAt:Date.now(),database:true,publishing:{enabled:env.PUBLIC_PUBLISHING_ENABLED==='true',schemaReady:tables.has('vm_publications'),mediaReady:!!(env.MEDIA?.get&&env.MEDIA?.put&&env.MEDIA?.delete)},community:{enabled:env.COMMUNITY_ENABLED==='true',schemaReady:await communityReady(env)},deletion:{enabled:env.ACCOUNT_DELETION_ENABLED==='true',schemaReady:schema,lastSuccessAt:last,schedulerReady:!!last&&Date.now()-last<1200000&&Date.now()>=last,pendingAccounts:schema?(await env.DB.prepare('SELECT COUNT(*) AS n FROM vm_account_deletions').first()).n:0,mediaQueue:schema?(await env.DB.prepare('SELECT COUNT(*) AS n FROM vm_deletion_media_jobs').first()).n:0},email:signupPublicConfig(request,env),communityMediaQueue:tables.has('vm_community_media_jobs')?(await env.DB.prepare('SELECT COUNT(*) AS n FROM vm_community_media_jobs').first()).n:0});
+  }
   const merchantLocationMatch = pathname.match(/^\/api\/merchants\/([0-9]{10})\/location$/);
   if (merchantLocationMatch && request.method === 'GET') {
     const merchant = await env.DB.prepare("SELECT * FROM vm_accounts WHERE id=? AND role='merchant'").bind(merchantLocationMatch[1]).first();
@@ -773,7 +782,7 @@ export async function handleApi(request, env, ctx = {}) {
   return json({ ok: false, error: 'المسار غير موجود' }, 404);
 }
 export default {
-  async scheduled(controller,env,ctx){const task=runDeletionMaintenance(env);if(ctx?.waitUntil){ctx.waitUntil(task);return;}await task;},
+  async scheduled(controller,env,ctx){const task=(async()=>{await runDeletionMaintenance(env);await communityMaintenance(env);})();if(ctx?.waitUntil){ctx.waitUntil(task);return;}await task;},
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     if ((path === '/owner-telegram-check' || path === '/api/owner/telegram-check') && request.method === 'GET') return diagnosticPage();
@@ -787,7 +796,7 @@ export default {
       }
     }
     // Defense in depth in addition to .assetsignore: never publish server/config/test source.
-    if (/(?:^|\/)(?:(?:worker|publishing-server|account-deletion-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
+    if (/(?:^|\/)(?:(?:worker|publishing-server|account-deletion-server|community-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
   },
 };

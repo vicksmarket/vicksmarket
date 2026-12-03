@@ -13,6 +13,7 @@ export async function purgeAccount(env,id,now=Date.now()){
  const present=await tables(env),statements=[];
  const guard="EXISTS(SELECT 1 FROM vm_account_deletions d JOIN vm_accounts a ON a.id=d.account_id WHERE d.account_id=? AND d.status='purging' AND d.due_at<=? AND a.role='merchant')";
  const add=(sql,...values)=>statements.push(db.prepare(sql+' AND '+guard).bind(...values,id,now));
+ if(present.has('vm_community_media'))statements.push(db.prepare('INSERT OR IGNORE INTO vm_community_media_jobs(object_key,created_at) SELECT object_key,? FROM vm_community_media WHERE account_id=? AND '+guard).bind(now,id,id,now));
  if(present.has('vm_media'))statements.push(db.prepare('INSERT OR IGNORE INTO vm_deletion_media_jobs(object_key,created_at) SELECT object_key,? FROM vm_media WHERE account_id=? AND '+guard).bind(now,id,id,now));
  if(present.has('vm_product_ratings'))add('DELETE FROM vm_product_ratings WHERE (account_id=? OR product_id IN (SELECT id FROM vm_publications WHERE account_id=?))',id,id);
  if(present.has('vm_publication_assets'))add('DELETE FROM vm_publication_assets WHERE (publication_id IN (SELECT id FROM vm_publications WHERE account_id=?) OR media_id IN (SELECT id FROM vm_media WHERE account_id=?))',id,id);
