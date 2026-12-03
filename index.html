@@ -2025,6 +2025,20 @@
                 <div id="authSignupRobotError" class="field-error"></div>
               </div>
               <!-- city-oneclick:robot:end -->
+              <!-- legal:consent:start -->
+              <div class="field" id="authSignupLegalField">
+                <div style="display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.9">
+                  <input id="authSignupLegalAccepted" name="privacyAccepted" type="checkbox" required aria-describedby="authSignupLegalError" style="width:18px;height:18px;flex-shrink:0;margin-top:4px;accent-color:#ff6b00" onchange="authClearFieldError('authSignupLegalAccepted','authSignupLegalError')">
+                  <div><label for="authSignupLegalAccepted" style="cursor:pointer">أوافق على شروط الاستخدام وأقر بأنني اطلعت على سياسة الخصوصية.</label>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+                      <a href="/?legal=privacy" onclick="openLegalPage('privacy');return false;" style="display:inline-block;color:#c2410c;background:#fff7ed;padding:3px 9px;border-radius:8px;font-weight:700;text-decoration:none">سياسة الخصوصية</a>
+                      <a href="/?legal=terms" onclick="openLegalPage('terms');return false;" style="display:inline-block;color:#c2410c;background:#fff7ed;padding:3px 9px;border-radius:8px;font-weight:700;text-decoration:none">شروط الاستخدام</a>
+                    </div>
+                  </div>
+                </div>
+                <div id="authSignupLegalError" class="field-error" role="alert"></div>
+              </div>
+              <!-- legal:consent:end -->
               <!-- زر إنشاء الحساب الرئيسي -->
               <div class="field">
                 <button type="submit" id="authSignupSubmitBtn" class="primary-btn">
@@ -2356,10 +2370,7 @@
 
         <!-- الجزء السفلي: معاينة المتجر + تسجيل الدخول وتسجيل الخروج -->
         <div class="pt-4 mt-4 border-t border-gray-100 dark:border-slate-800 space-y-2">
-            <button onclick="openStorefrontPreviewModal(); toggleDrawer(false)" class="w-full py-2.5 rounded-2xl bg-vicks-orange text-white font-bold text-xs shadow-md hover:bg-vicks-orangeHover transition flex items-center justify-center gap-2">
-                <i class="fa-solid fa-store"></i>
-                <span>معاينة المتجر للعملاء</span>
-            </button>
+            <!-- legal:removed-preview -->
 
             <div class="pt-1">
                 <button onclick="handleLogoutAction(); toggleDrawer(false)" class="w-full py-2.5 px-3.5 rounded-2xl bg-[#FFF0F0] dark:bg-red-500/15 text-[#D32F2F] dark:text-red-400 font-extrabold text-xs hover:bg-red-100 transition flex items-center justify-center gap-1.5">
@@ -2729,6 +2740,8 @@
             </div>
         </section>
     </main>
+
+
 
     <!-- public-publishing:composers:start -->
     <section id="publishingPage" hidden style="display:none;position:fixed;inset:0;z-index:70;overflow-y:auto;overscroll-behavior:contain" class="bg-gray-50 dark:bg-slate-950 text-slate-900 dark:text-white" aria-label="صفحة نشر التاجر"></section>
@@ -3479,6 +3492,28 @@
       </div>
     </footer>
   </div>
+
+    <!-- legal:page:start -->
+    <section id="legalPage" role="dialog" aria-modal="true" aria-labelledby="legalTitle" hidden dir="rtl" style="display:none;position:fixed;inset:0;z-index:120;overflow-y:auto;overscroll-behavior:contain;background:#f8fafc;color:#0f172a;font-family:Cairo,Arial,sans-serif">
+      <header style="position:sticky;top:0;background:white;border-bottom:1px solid #e2e8f0;padding:14px 16px;z-index:1">
+        <div style="max-width:850px;margin:auto;display:flex;align-items:center;gap:12px">
+          <button type="button" onclick="closeLegalPage()" aria-label="رجوع من السياسة" style="border:0;border-radius:12px;padding:10px 14px;background:#fff7ed;color:#c2410c;font:inherit;cursor:pointer">رجوع</button>
+          <div><span style="color:#ea580c;font-size:11px;font-weight:800">VicksMarket • فيكس ماركت</span><h1 id="legalTitle" tabindex="-1" style="font-size:20px;margin:2px 0">سياسة الخصوصية</h1></div>
+        </div>
+      </header>
+      <main style="max-width:850px;box-sizing:border-box;margin:16px auto;padding:16px;background:white;border:1px solid #e2e8f0;border-radius:20px">
+        <nav aria-label="الوثائق القانونية" style="display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid #e2e8f0;padding-bottom:12px">
+          <a id="legal-tab-privacy" href="/?legal=privacy" onclick="openLegalPage('privacy');return false;" style="padding:10px 14px;border-radius:12px;font-size:13px;font-weight:800;text-decoration:none">سياسة الخصوصية</a>
+          <a id="legal-tab-terms" href="/?legal=terms" onclick="openLegalPage('terms');return false;" style="padding:10px 14px;border-radius:12px;font-size:13px;font-weight:800;text-decoration:none">شروط الاستخدام</a>
+        </nav>
+        <p style="font-size:11px;color:#64748b">النسخة: 2026-12-01.v1 — آخر تحديث: 1 ديسمبر 2026</p>
+        <p role="note" style="padding:12px;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:12px;line-height:1.9">هذه مسودة توضيحية للخدمة الحالية. يلزم استكمال بيانات المشغّل ووسيلة الاتصال ومراجعتها قانونيًا قبل اعتمادها نهائيًا. وجود النص لا يفعّل خدمة مؤجلة ولا يضمن امتثالًا قانونيًا شاملًا.</p>
+<article id="legal-privacy" ><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">عن هذه السياسة</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">توضح هذه السياسة كيفية التعامل مع البيانات في فيكس ماركت VicksMarket، وهو موقع لعرض المتاجر والمنتجات والقصص والتواصل بين التجار والزوار. المقصود بإدارة الموقع هو الجهة المشغّلة لخدمة فيكس ماركت. لا تُعد الصفحة إعلانًا عن توصيل أي خدمة ما زالت مؤجلة أو ضمانًا بأن جميع المزايا مفعّلة.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">البيانات التي نقدمها عند إنشاء الحساب</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">قد نجمع اسم المتجر والبريد الإلكتروني ورقم الهاتف والدولة والمدينة وكلمة المرور، وما تضيفه اختيارياً إلى ملفك مثل الصورة والنبذة. يحفظ نظام الحسابات كلمة المرور مشتقة ومملّحة للتحقق منها، وليس كنص صريح. تُحفظ كذلك موافقتك على الشروط وإقرار الاطلاع على هذه السياسة مع رقم النسخة ووقت تسجيلها على الخادم. لا تضع كلمة مرورك أو رموز التحقق في وصف المتجر أو رسائل الدعم.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">المحتوى والنقاط والبيانات التقنية</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">عند استخدام المزايا المتاحة نعالج صور وفيديو وصوت المنشورات والنصوص والمواصفات والأسعار والتقييمات، وكود الدعوة وعلاقة التسجيل به ومكافآته المؤكدة ورسوم النشر وسجلها. قد تُعالج عناوين الاتصال مثل IP وبيانات المتصفح والطلبات وتوقيتاتها لأمن الخدمة وتحديد معدل المحاولات. مشاركة رابط الدعوة لا تعني أن صاحب الرابط يتلقى بريد المدعو أو رقم هاتفه؛ صفحة التحديات تعرض إحصاءات الدعوات دون بياناتهم الشخصية.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">ما قد يظهر للزوار</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">اسم المتجر وبيانات التواصل والمعلومات التي تضعها في الملف العام والمنشورات والتقييمات قد تظهر لزوار الموقع. تأكد أنك تملك حق نشرها، ولا ترفع بيانات شخصية تخص شخصًا آخر دون أساس مشروع. تكون معاينة الملفات من جهازك خاصة قبل الرفع؛ بعد النشر تصبح وسائط المنشور النشط قابلة للعرض للزوار. الملف المرفوع غير المنشور ليس منشورًا عامًا، ويخضع لفحص ملكية الحساب عند طلبه من الخادم.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">أغراض الاستخدام</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">نستخدم البيانات لإنشاء الحساب وإدارته وتسجيل الدخول، وعرض المتجر والمنشورات، وتمكين التواصل والتقييمات، وحساب نقاط الدعوات ورسوم النشر، ومكافحة الاحتيال والإساءة والمحافظة على أمن الخدمة ومعالجة الطلبات المتعلقة بها. لا يعني مربع التسجيل موافقة تسويقية مفتوحة أو إذنًا بنشر بياناتك الخاصة. إذا أضيفت معالجة اختيارية تتطلب موافقة منفصلة، فيجب توضيحها وطلبها عند الحاجة وفق القانون المنطبق.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">مزودو الخدمة والروابط الخارجية</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">يعتمد التشغيل على Cloudflare، وقد تُستخدم Workers وD1 ومخازن الوسائط R2 عند ربطها. يحمّل تصميم الموقع مكتبات وخطوطًا من مزودين خارجيين مثل Google Fonts وTailwind ومكتبة الأيقونات، وقد تصلهم بيانات الاتصال اللازمة لتحميل تلك الموارد. إذا فُعّلت لاحقًا خدمات تأكيد البريد أو Turnstile أو تسجيل الدخول عبر Google فتعالج البيانات اللازمة لتلك الخدمة وفق إعداداتها وسياساتها. قد تُستخدم خدمة Telegram لإشعارات إدارة الموقع عند تفعيلها؛ لا يتطلب ذلك إرسال كلمة مرور المستخدم أو نمط دخوله. الانتقال إلى WhatsApp أو خدمة دفع أو إعلان خارجية يخضع أيضًا لسياسة مزودها، ولا يعني وجود زر أن الربط يعمل بالفعل.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">ملفات الارتباط والتخزين على الجهاز</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">يستخدم تسجيل الدخول ملف ارتباط جلسة آمنًا لا يقرأه JavaScript، ويستخدم الموقع التخزين المحلي لبعض تفضيلات الواجهة والحالة مثل الوضع الليلي والتفاعلات المحلية. الرصيد والصلاحيات والتقييمات المؤكدة لا تعتمد على تعديل التخزين المحلي لمنح حقوق أو نقاط. حذف ملفات الارتباط قد يسجّل خروجك، وحذف التخزين المحلي قد يزيل تفضيلاتك. لا تعلن هذه السياسة تفعيل شبكة إعلانات أو أدوات تتبع تسويقية غير موصولة حاليًا.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">الاحتفاظ والحذف والأمان</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">تُحتفظ بيانات الحساب والمحتوى والسجلات بقدر الحاجة لتشغيل الخدمة والأمن وتسوية النزاعات أو المتطلبات القانونية المنطبقة؛ لا نعد بمدة موحّدة لكل البيانات. اختفاء الستوري بعد 24 ساعة يعني انتهاء عرضه العام، وليس محو كل السجلات أو النسخ الاحتياطية فورًا. قد يُنظّف النظام الملفات القديمة غير المستخدمة تدريجيًا. نحاول حماية البيانات بصلاحيات الوصول والتحقق على الخادم واتصال HTTPS، ولكن لا توجد خدمة تضمن الأمان المطلق. قد تبقى نسخ احتياطية وسجلات لازمة بعد حذف العرض العام وفق متطلبات التشغيل والقانون.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">حقوقك والتواصل بشأن الخصوصية</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">يمكنك مراجعة البيانات القابلة للتعديل من صفحة حسابك. قد تكون لك، وفق القانون المنطبق، حقوق في الوصول إلى بياناتك أو تصحيحها أو طلب حذفها أو الاعتراض على بعض معالجتها، مع مراعاة الالتزامات النظامية وحقوق الآخرين والتحقق المناسب من هوية مقدم الطلب. لم تُحدد الإدارة في بيانات هذه النسخة وسيلة اتصال مخصصة لطلبات الخصوصية؛ يجب استكمالها والإعلان عنها قبل اعتماد هذه السياسة نهائيًا. لا ترسل وثائق هوية أو كلمات مرور إلى أرقام أو عناوين غير معلنة رسميًا، ولا يُعد زر «الشكاوى» قناة مضمونة لطلبات الخصوصية ما لم تعلن الإدارة تفعيله لهذا الغرض.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">الأهلية والتحديثات</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">الخدمة التجارية موجهة لمن أتموا 18 عامًا ولديهم الأهلية القانونية، أو لمن يمثلون منشأة بتفويض صحيح، وليست موجهة للأطفال. قد تعالج الجهات المستضيفة البيانات خارج بلدك بحسب مواقع التشغيل، مع مراعاة المتطلبات القانونية المنطبقة؛ لا تتضمن هذه الصفحة تعهدًا غير متحقق بتخزين البيانات داخل دولة معينة. قد تُحدث السياسة مع توضيح النسخة والتاريخ، وأي موافقة جديدة مطلوبة يجب طلبها بدل افتراضها بأثر رجعي.</p></section></article>
+<article id="legal-terms" hidden style="display:none"><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">طبيعة الخدمة</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">يوفر فيكس ماركت مساحة لعرض المتاجر والمنتجات والعروض والقصص والتواصل والتقييمات وفق المزايا المتاحة فعليًا. ليس مجرد ظهور منتج تعهدًا من إدارة الموقع بتوفيره أو جودته أو شحنه. ما لم يُذكر صراحة في خدمة مفعّلة، لا يكون الموقع بائع المنتج أو طرفًا في اتفاق البيع بين التاجر والمشتري أو جهة ضمان أو حساب ضمان للأموال.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">الأهلية والحساب</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">يجب أن تكون قد أتممت 18 عامًا ومتمتعًا بالأهلية القانونية اللازمة، وأن تكون بياناتك صحيحة وأن تملك تفويض تمثيل المتجر عند استخدام حسابه. حافظ على بيانات الدخول، ولا تنتحل هوية غيرك ولا تشارك رموز التحقق أو كلمات المرور. الموافقة على هذه الشروط وإقرار الاطلاع على سياسة الخصوصية مطلوبان لإنشاء حساب جديد، ولا تُمنح الموافقة نيابة عن المستخدم لمجرد فتح الصفحة.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">مسؤوليات التاجر والمشتري</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">يلتزم التاجر بتقديم وصف وسعر وكمية وخصم ووسائل اتصال دقيقة، وبيان الشحن والاستلام والضمان وسياسة الاستبدال والاسترجاع وأي رسوم قبل الاتفاق. يلتزم الطرفان بالقوانين المنطبقة وحقوق المستهلك والضرائب والتراخيص اللازمة. تحقق من هوية الطرف الآخر وتفاصيل الصفقة قبل الدفع، ولا تحول أموالًا إلى جهة غير موثوقة. لا تسقط هذه الشروط الحقوق الإلزامية التي يقررها القانون.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">المحتوى والملكية الفكرية</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">تحتفظ بحقوق المحتوى الذي تملكه، وتمنح الموقع إذنًا بالقدر اللازم لاستضافته ومعالجته وعرضه وتوزيعه داخل الخدمة وتشغيل مزاياها، لا نقل ملكيته. يجب أن تملك حق استخدام الصور والعلامات والمقاطع الصوتية والفيديو والبيانات التي ترفعها أو ترخيصها اللازم. اختيار موسيقى من الهاتف لا يمنح ترخيصًا تلقائيًا لنشرها. يمكن طلب إيقاف عرض محتوى مخالف، مع بقاء ما يلزم من سجلات لأسباب نظامية أو لحماية الحقوق.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">الاستخدامات المحظورة</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">يُحظر الاحتيال والتضليل والسلع أو الخدمات غير المشروعة أو المقلدة، والاعتداء على حقوق الملكية أو الخصوصية، ونشر البيانات الحساسة أو بيانات الآخرين دون حق، والتحرش والتهديد وخطاب الكراهية، والبرمجيات الخبيثة ومحاولات اختراق الحسابات أو جمع البيانات آليًا بإساءة أو تجاوز حدود الخدمة. قد يُقيّد المحتوى أو الحساب المخالف بصورة متناسبة، مع مراعاة القانون وأي آلية اعتراض تعلنها الإدارة فعليًا.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">التقييمات والدعوات والتحديات</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">يجب أن تكون التقييمات صادقة وألا تُستخدم للإساءة أو التلاعب؛ يرفض النظام تقييم صاحب المنتج لمنتجه. يُحظر إنشاء حسابات وهمية أو إساءة استخدام أكواد الدعوة أو التلاعب بإثبات إنجاز المهام. في النظام الحالي تكون مكافأة الدعوة 25 نقطة بعد تسجيل حساب جديد بكود الداعي ثم تأكيد بريد المدعو على الخادم مرة واحدة، بشرط تفعيل الميزة واستيفاء قواعدها. لا تمنح النقاط لمجرد فتح رابط أو التسجيل أو نسخ رابط أو الضغط على مشاركة.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">النقاط ورسوم النشر</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">النقاط وحدات استخدام ترويجية داخل الموقع، وليست عملة أو وديعة أو تعهدًا بتحويلها إلى نقد، ما لم تعلن خدمة قانونية مفعّلة خلاف ذلك صراحة. تُعرض تكلفة وجهة النشر قبل التأكيد ويحسبها الخادم؛ تعديل المنشور في نفس الوجهة مجاني حاليًا، وقد تُحتسب تكلفة عند نقله إلى وجهة أخرى. حذف منشور ناجح لا يعيد تكلفته تلقائيًا. عند خطأ تقني أو خصم متنازع عليه تُراجع سجلات العملية، مع بقاء الحقوق القانونية الإلزامية. لا يوجد وعد بمكافآت أو انتهاء صلاحية أو قابلية تحويل لم تعلنها الخدمة فعليًا.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">الخدمات المؤجلة والدفع والإعلانات</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">قد تظهر أقسام مجهزة للشحن أو مشاهدة الإعلانات أو مهام جديدة، لكنها لا تمنح نقاطًا ولا تنفذ دفعًا قبل تفعيل الربط وإعلان الشروط والتحقق الحقيقي على الخادم. لا تعد علامة «قريبًا» وعدًا بتاريخ إطلاق أو مبلغ مكافأة. نشر منتج أو ستوري أو مشاركة الموقع ليس مهمة مدفوعة بالنقاط حاليًا؛ قد يكون للنشر نفسه تكلفة نقاط بحسب الوجهة.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">التوافر والمسؤولية والنزاعات</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">قد تتوقف الخدمة أو تتأخر أو تتغير ميزاتها لأسباب تشغيلية أو أمنية. لا نضمن انقطاعًا صفريًا أو خلو محتوى المستخدمين من الأخطاء، ولا تُفسر هذه الفقرة على أنها إعفاء من مسؤولية لا يجوز استبعادها قانونًا. تُحل مسائل البيع والشحن أولًا بين أطراف الصفقة مع الاحتفاظ بالأدلة، ويمكن الرجوع إلى الجهات المختصة وفق القانون المنطبق. لم تُحدد في هذه النسخة جهة قانونية متعاقدة أو عنوان اختصاص قضائي حصري؛ يلزم استكمال بيانات المشغّل ومراجعتها قانونيًا قبل الاعتماد النهائي.</p></section><section style="margin:24px 0"><h2 style="font-size:17px;margin:0 0 8px;font-weight:800">التواصل والتعديلات</h2><p style="margin:0;color:#334155;line-height:2;font-size:14px;white-space:pre-wrap">يجب أن تعلن الإدارة بيانات المشغّل ووسيلة اتصال رسمية للشكاوى وطلبات الخصوصية قبل اعتماد النص نهائيًا؛ لا تدّعي هذه الصفحة عمل بريد دعم أو نظام شكاوى غير موصول. تحفظ نسخة الشروط والسياسة ووقت إقرار المستخدم عند إنشاء الحساب الجديد. لا تُعد حسابات المستخدمين القديمة موافقة تلقائيًا على نسخة لم يقرّوها، وأي تعديل جوهري يتطلب إخطارًا أو موافقة بحسب القانون المنطبق.</p></section></article>
+        <button type="button" onclick="closeLegalPage()" style="border:0;border-radius:12px;padding:12px 18px;background:#f97316;color:white;font:inherit;cursor:pointer">رجوع بدون تغيير الموافقة</button>
+      </main>
+    </section>
+    <!-- legal:page:end -->
 
   <!-- ================= FLOATING ORANGE ASSISTANT BUTTON ================= -->
   <button
@@ -8884,7 +8919,10 @@
 
     function authHandleSocialLogin(provider) {
       if (provider === 'Google') {
-        window.location.assign('/api/auth/google/start');
+        const signupVisible=document.getElementById('auth-view-signup').classList.contains('is-visible');
+        const accepted=document.getElementById('authSignupLegalAccepted').checked;
+        if(signupVisible&&!accepted){authShowFieldError('authSignupLegalAccepted','authSignupLegalError','وافق على الشروط واطلع على سياسة الخصوصية أولًا.');return;}
+        window.location.assign('/api/auth/google/start'+(signupVisible&&accepted?'?privacyAccepted=1&legalVersion='+encodeURIComponent(VM_LEGAL_VERSION):''));
         return;
       }
       showToast('تسجيل الدخول عبر ' + provider + ' غير مربوط بخادم التحقق بعد؛ استخدم البريد وكلمة المرور.');
@@ -9035,6 +9073,10 @@
             valid = false;
           }
 
+          if (!document.getElementById('authSignupLegalAccepted').checked) {
+            authShowFieldError('authSignupLegalAccepted','authSignupLegalError','يلزم الموافقة على شروط الاستخدام والاطلاع على سياسة الخصوصية لإنشاء الحساب.');
+            valid = false;
+          }
           if (!valid) return;
           vicksAuthVersion += 1;
 
@@ -9044,7 +9086,7 @@
 
           try {
             const fullPhone = `${authActiveCountry.code}${localDigits}`;
-            const response = await vicksApiRequest('/api/auth/signup', { storeName, email, password, phone: fullPhone, country: authActiveCountry.name, city, referralCode: signupFoundationConfig?.foundationEnabled ? document.getElementById('authSignupReferralCode').value.trim() : '', turnstileToken: signupTurnstileToken });
+            const response = await vicksApiRequest('/api/auth/signup', { storeName, email, password, phone: fullPhone, country: authActiveCountry.name, city, referralCode: signupFoundationConfig?.foundationEnabled ? document.getElementById('authSignupReferralCode').value.trim() : '', turnstileToken: signupTurnstileToken, privacyAccepted: document.getElementById('authSignupLegalAccepted').checked, legalVersion: VM_LEGAL_VERSION });
             await acceptServerAccount(response.account);
             ensureSellerProfile(storeName, { phone: fullPhone });
             showToast(`تم إنشاء حساب متجر "${storeName}" بنجاح!`);
@@ -12186,6 +12228,23 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
     const challengesPreviousSwitch=switchTab;
     switchTab=function(tab){challengesPreviousSwitch(tab);if(tab==='challenges')loadChallenges();};
 
+    /* legal:pages — public documents, no automatic acceptance */
+    const VM_LEGAL_VERSION='2026-12-01.v1';
+    let legalSavedOverflow='',legalReturnFocus=null;
+    function legalShow(doc){
+      if(!['privacy','terms'].includes(doc))return;
+      const page=document.getElementById('legalPage');
+      if(page.hidden){legalSavedOverflow=document.body.style.overflow;legalReturnFocus=document.activeElement;}
+      page.hidden=false;page.style.display='block';document.body.style.overflow='hidden';
+      for(const name of ['privacy','terms']){const section=document.getElementById('legal-'+name);section.hidden=name!==doc;section.style.display=name===doc?'block':'none';const tab=document.getElementById('legal-tab-'+name);tab.setAttribute('aria-current',name===doc?'page':'false');tab.style.background=name===doc?'#fff7ed':'transparent';tab.style.color=name===doc?'#c2410c':'#475569';}
+      page.scrollTop=0;document.getElementById('legalTitle').textContent=doc==='privacy'?'سياسة الخصوصية':'شروط الاستخدام';document.getElementById('legalTitle').focus({preventScroll:true});
+    }
+    function openLegalPage(doc){if(!['privacy','terms'].includes(doc))return;const u=new URL(location.href);u.searchParams.set('legal',doc);if(location.href!==u.href){if(document.getElementById('legalPage').hidden)history.pushState({...history.state,vmLegal:true},'',u);else history.replaceState(history.state,'',u);}legalShow(doc);}
+    function closeLegalPage(fromHistory=false){const page=document.getElementById('legalPage');page.hidden=true;page.style.display='none';document.body.style.overflow=legalSavedOverflow;if(legalReturnFocus?.isConnected)legalReturnFocus.focus({preventScroll:true});if(!fromHistory){if(history.state?.vmLegal)history.back();else{const u=new URL(location.href);u.searchParams.delete('legal');history.replaceState(history.state,'',u);}}}
+    window.addEventListener('popstate',()=>{const doc=new URL(location.href).searchParams.get('legal');if(['privacy','terms'].includes(doc))legalShow(doc);else if(!document.getElementById('legalPage').hidden)closeLegalPage(true);});
+    document.addEventListener('keydown',event=>{const page=document.getElementById('legalPage');if(page.hidden)return;if(event.key==='Escape'){event.stopImmediatePropagation();event.preventDefault();closeLegalPage();}else if(event.key==='Tab'){const list=[...page.querySelectorAll('button,a[href]')].filter(n=>n.getClientRects().length);const first=list[0],last=list.at(-1);if(event.shiftKey&&(document.activeElement===first||document.activeElement===document.getElementById('legalTitle'))){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}},true);
+    const initialLegalDocument=new URL(location.href).searchParams.get('legal');if(['privacy','terms'].includes(initialLegalDocument))legalShow(initialLegalDocument);
+
     /* Initial Boot */
     loadSignupFoundationConfig().then(() => refreshSignupFoundationAccount()).catch(() => {});
     initAuthPortalBindings();
@@ -12203,9 +12262,11 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         const messages = {
           cancelled: 'تم إلغاء تسجيل الدخول بجوجل؛ لم يتم الدخول.',
           existing_account: 'البريد مسجل بحساب سابق؛ استخدم طريقة دخوله الأصلية. الربط التلقائي متوقف لحماية الحساب.',
+          legal_required: 'لإنشاء حساب جديد، افتح إنشاء الحساب واقرأ الشروط والسياسة ثم وافق عليهما أولًا.',
           failed: 'تعذر تسجيل الدخول بجوجل. حاول مجدداً أو راجع إعدادات نسخة الاختبار.',
         };
         showToast(messages[error] || messages.failed);
+        if(error==='legal_required')openAuthPortalPage('signup');
       } else if (result === 'success' && state.authAccount) {
         showToast('تم تسجيل الدخول بجوجل بنجاح');
       }

@@ -1,5 +1,10 @@
 import { handlePublishing } from './publishing-server.js';
 // Cloudflare Worker + existing env.DB (D1). No database/API secrets in browser code.
+export const LEGAL_VERSION = '2026-12-01.v1';
+function legalConsent(data,method='password'){
+  if(data.privacyAccepted!==true||data.legalVersion!==LEGAL_VERSION)throw new HttpError(428,'يلزم الموافقة على شروط الاستخدام والاطلاع على سياسة الخصوصية بالنسخة الحالية لإنشاء الحساب.');
+  return {accepted:true,version:LEGAL_VERSION,acceptedAt:Date.now(),method};
+}
 const COOKIE = '__Host-vm_session';
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 256 * 1024;
@@ -171,7 +176,7 @@ async function verifyGoogleIdToken(token, config, expectedNonce) {
   }
   return { sub: claims.sub, email: emailValue(claims.email) };
 }
-async function googleAccount(identity, env) {
+async function googleAccount(identity, env, acceptedLegal=false) {
   const linked = await env.DB.prepare(`SELECT a.* FROM vm_google_identities g JOIN vm_accounts a ON a.id=g.account_id WHERE g.subject=?`).bind(identity.sub).first();
   if (linked) {
     if (linked.role !== 'merchant') throw new HttpError(403, 'حساب المالك يتطلب طريقة دخوله الخاصة');
@@ -180,12 +185,14 @@ async function googleAccount(identity, env) {
   // Never auto-link by email: password accounts have not proved mailbox ownership.
   const existing = await env.DB.prepare('SELECT id FROM vm_accounts WHERE email=?').bind(identity.email).first();
   if (existing) throw new HttpError(409, 'البريد مسجل بالفعل؛ استخدم طريقة الدخول الأصلية. الربط التلقائي متوقف لحماية الحساب.');
+  if(!acceptedLegal)throw new HttpError(428,'الموافقة على الشروط والسياسة مطلوبة لإنشاء حساب جديد');
+  const consent=legalConsent({privacyAccepted:true,legalVersion:LEGAL_VERSION},'google');
   const user = { id: String(1000000000n + BigInt('0x' + randomHex(8)) % 9000000000n), email: identity.email, store_name: 'متجر فيكس ماركت', phone: '', country: '', role: 'merchant', points: 0 };
   try {
     await env.DB.batch([
       // Non-hex sentinel cannot match the password hash comparison; no default password exists.
       env.DB.prepare('INSERT INTO vm_accounts(id,email,password_hash,password_salt,store_name,created_at) VALUES(?,?,?,?,?,?)').bind(user.id, user.email, '!google-only', randomHex(16), user.store_name, Date.now()),
-      env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)').bind(user.id, '{}', Date.now()),
+      env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)').bind(user.id, JSON.stringify({legalConsent:consent}), Date.now()),
       env.DB.prepare('INSERT INTO vm_google_identities(subject,account_id,created_at) VALUES(?,?,?)').bind(identity.sub, user.id, Date.now()),
     ]);
   } catch (error) {
@@ -202,7 +209,7 @@ async function handleGoogle(request, env) {
     checkOrigin(request);
     const config = googleConfig(request, env);
     await limit(request, env, 'google-start', 10, 900000);
-    const state = randomHex(); const nonce = randomHex(); const verifier = randomHex();
+    const state = randomHex(); const accepted=url.searchParams.get('privacyAccepted')==='1'&&url.searchParams.get('legalVersion')===LEGAL_VERSION; const nonce = randomHex()+(accepted?'.legal-'+LEGAL_VERSION:''); const verifier = randomHex();
     await env.DB.batch([
       env.DB.prepare('DELETE FROM vm_google_oauth WHERE expires_at<=?').bind(Date.now()),
       env.DB.prepare('INSERT INTO vm_google_oauth(state_hash,nonce,verifier,expires_at) VALUES(?,?,?,?)').bind(await digest(state), nonce, verifier, Date.now() + GOOGLE_TTL_MS),
@@ -225,12 +232,12 @@ async function handleGoogle(request, env) {
     if (!code || code.length > 4096) throw new HttpError(400, 'رمز Google غير صالح');
     const tokens = await providerJson('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code, client_id: config.clientId, client_secret: config.secret, redirect_uri: config.redirectUri, grant_type: 'authorization_code', code_verifier: pending.verifier }).toString() });
     const identity = await verifyGoogleIdToken(tokens.id_token, config, pending.nonce);
-    const user = await googleAccount(identity, env);
+    const user = await googleAccount(identity, env,pending.nonce.endsWith('.legal-'+LEGAL_VERSION));
     const signedIn = await createSession(user, request, env);
     return redirect('/?vm_google=success', [signedIn.headers.get('Set-Cookie'), googleCookie()]);
   } catch (error) {
     // Fixed codes only: never echo Google errors, authorization codes, SQL or secrets.
-    return redirect('/?vm_google_error=' + (error instanceof HttpError && error.status === 409 ? 'existing_account' : 'failed'), [googleCookie()]);
+    return redirect('/?vm_google_error=' + (error instanceof HttpError && error.status === 409 ? 'existing_account' : error instanceof HttpError && error.status === 428 ? 'legal_required' : 'failed'), [googleCookie()]);
   }
 }
 async function readState(user, env) {
@@ -615,6 +622,7 @@ export async function handleApi(request, env, ctx = {}) {
   if (pathname === '/api/pattern-alert') {
     return json({ ok: false, error: 'تم إيقاف إرسال نمط الدخول. لا تُرسل بيانات التحقق إلى Telegram.' }, 410);
   }
+  if(pathname==='/api/legal/config'&&request.method==='GET')return json({ok:true,version:LEGAL_VERSION,privacyUrl:'/?legal=privacy',termsUrl:'/?legal=terms',draft:true});
   requireDatabase(env);
   if (pathname === '/api/catalog' || pathname.startsWith('/api/publishing/') || pathname.startsWith('/api/media/') || pathname === '/api/merchant/publications' || pathname.startsWith('/api/merchant/publications/') || /^\/api\/products\/[a-f0-9]{32}(?:\/rating)?$/.test(pathname)) {
     return handlePublishing(request,env,{HttpError,json,body,text,session,limit,randomHex,digest,readState});
@@ -634,6 +642,7 @@ export async function handleApi(request, env, ctx = {}) {
   if (pathname === '/api/auth/signup' && request.method === 'POST') {
     await limit(request, env, 'signup', 5, 3600000);
     const data = await body(request);
+    const consent=legalConsent(data);
     const email = emailValue(data.email); const password = passwordValue(data.password, 8);
     const storeName = text(data.storeName, 'storeName', 100, 2);
     const phone = text(data.phone || '', 'phone', 30);
@@ -648,7 +657,7 @@ export async function handleApi(request, env, ctx = {}) {
     try {
       const inserts=[
         env.DB.prepare('INSERT INTO vm_accounts(id,email,password_hash,password_salt,store_name,phone,country,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(id, email, hash, salt, storeName, phone, country, Date.now()),
-        env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)').bind(id, JSON.stringify({profile:{city}}), Date.now()),
+        env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)').bind(id, JSON.stringify({profile:{city},legalConsent:consent}), Date.now()),
       ];
       if(foundationOn(env)){
         inserts.push(env.DB.prepare('INSERT INTO vm_referral_codes(account_id,code,created_at) VALUES(?,?,?)').bind(id,makeReferralCode(),Date.now()));
@@ -716,7 +725,7 @@ export async function handleApi(request, env, ctx = {}) {
     }
     if (data.settings?.footerText !== undefined) settings.footerText = text(data.settings.footerText, 'footerText', 300);
     // Inventory, balances, roles, VIP and complaints are NOT writable via a client snapshot.
-    const snapshot = { profile: { city: profile.city || '', telegram: profile.telegram || '', bio: profile.bio || '', avatar: profile.avatar || '' }, settings };
+    const snapshot = { ...(current.legalConsent ? {legalConsent:current.legalConsent} : {}), profile: { city: profile.city || '', telegram: profile.telegram || '', bio: profile.bio || '', avatar: profile.avatar || '' }, settings };
     await env.DB.batch([
       env.DB.prepare('UPDATE vm_accounts SET store_name=?,phone=?,country=? WHERE id=?').bind(profile.storeName, profile.phone, profile.country, user.id),
       env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?) ON CONFLICT(account_id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at').bind(user.id, JSON.stringify(snapshot), Date.now()),
