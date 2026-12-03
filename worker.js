@@ -502,6 +502,44 @@ async function emailCodeHash(env,challengeId,code){
   const key=await crypto.subtle.importKey('raw',encoder.encode(env.EMAIL_VERIFICATION_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   return hex(new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode(challengeId+':'+code))));
 }
+// Read-only challenges foundation: never credits points for clicks, ads, or checkout.
+async function accountChallenges(request,env){
+ if(request.method!=='GET')throw new HttpError(405,'صفحة التحديات للعرض فقط؛ لا توجد مكافأة تُصرف من هذا الطلب.');
+ const user=await session(request,env);if(user.role!=='merchant')throw new HttpError(403,'هذه الصفحة للحسابات المسجلة في السوق');
+ const schema=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('vm_referral_codes','vm_referral_links','vm_referral_rewards','vm_email_verified','vm_publications','vm_publish_operations')").all();
+ const tables=new Set(schema.results.map(x=>x.name)),now=Date.now();
+ const referralReady=foundationOn(env)&&['vm_referral_codes','vm_referral_links','vm_referral_rewards','vm_email_verified'].every(n=>tables.has(n));
+ const publishingReady=tables.has('vm_publications')&&tables.has('vm_publish_operations');
+ const referrals={ready:referralReady,code:null,invitedCount:0,rewardedCount:0,pendingCount:0,earnedPoints:0,rewardPoints:25,rewardsEnabled:referralReady&&env.REFERRAL_REWARDS_ENABLED!=='false',verificationReady:false};
+ let emailVerified=false;const activity=[];
+ if(referralReady){
+  referrals.code=await ensureReferralCode(user,env);
+  const invited=await env.DB.prepare('SELECT COUNT(*) AS n FROM vm_referral_links WHERE referrer_id=?').bind(user.id).first();
+  const earned=await env.DB.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(points),0) AS points FROM vm_referral_rewards WHERE beneficiary_id=? AND applied=1').bind(user.id).first();
+  emailVerified=!!(await env.DB.prepare('SELECT 1 AS yes FROM vm_email_verified WHERE account_id=?').bind(user.id).first());
+  Object.assign(referrals,{invitedCount:invited.n,rewardedCount:earned.n,pendingCount:Math.max(0,invited.n-earned.n),earnedPoints:earned.points,verificationReady:verificationOn(env)&&env.EMAIL_DELIVERY_ENABLED==='true'&&typeof env.EMAIL_VERIFICATION_PEPPER==='string'&&env.EMAIL_VERIFICATION_PEPPER.length>=32&&mailProviders(env).length>0});
+  const rewards=await env.DB.prepare('SELECT rowid AS event_id,points,created_at FROM vm_referral_rewards WHERE beneficiary_id=? AND applied=1 ORDER BY created_at DESC,invitee_id DESC LIMIT 40').bind(user.id).all();
+  for(const r of rewards.results)activity.push({id:'invite-'+r.event_id,type:'referral_reward',label:'مكافأة دعوة مؤكدة',points:r.points,createdAt:r.created_at});
+ }
+ const publishing={ready:publishingReady,enabled:env.PUBLIC_PUBLISHING_ENABLED==='true'&&!!env.MEDIA?.put&&!!env.MEDIA?.get,activeProducts:0,activeStories:0};
+ if(publishingReady){
+  const counts=await env.DB.prepare("SELECT kind,COUNT(*) AS n FROM vm_publications WHERE account_id=? AND deleted=0 AND (expires_at IS NULL OR expires_at>?) GROUP BY kind").bind(user.id,now).all();
+  for(const r of counts.results){if(r.kind==='product')publishing.activeProducts=r.n;if(r.kind==='story')publishing.activeStories=r.n;}
+  const spent=await env.DB.prepare('SELECT request_id,cost,created_at FROM vm_publish_operations WHERE account_id=? AND applied=1 AND cost>0 ORDER BY created_at DESC,request_id DESC LIMIT 40').bind(user.id).all();
+  for(const r of spent.results)activity.push({id:'publish-'+r.request_id,type:'publication_fee',label:'تكلفة نشر أو نقل منشور',points:-r.cost,createdAt:r.created_at});
+ }
+ activity.sort((a,b)=>b.createdAt-a.createdAt||a.id.localeCompare(b.id));
+ const tasks=[
+  {id:'invite',title:'ادعُ أصدقاءك',icon:'fa-user-plus',rewardPoints:25,rewardAvailable:referrals.rewardsEnabled&&referrals.verificationReady,status:!referralReady?'unavailable':!referrals.rewardsEnabled?'paused':!referrals.verificationReady?'pending_connection':'available',description:'25 نقطة لكل حساب جديد يسجل بكودك ثم يؤكد بريده فعليًا، مرة واحدة فقط. فتح الرابط أو التسجيل وحده لا يمنح نقاطًا.'},
+  {id:'publish-product',title:'انشر منتجاتك',icon:'fa-box-open',rewardPoints:null,rewardAvailable:false,status:publishing.enabled&&publishing.ready?'no_reward':'pending_connection',description:'انشر منتجًا واضحًا بصور وتفاصيل كاملة. النشر ليس مهمة تمنح نقاطًا حاليًا، وقد تكون للمول تكلفة نقاط.'},
+  {id:'publish-story',title:'عرّف الناس بعرضك',icon:'fa-photo-film',rewardPoints:null,rewardAvailable:false,status:publishing.enabled&&publishing.ready?'no_reward':'pending_connection',description:'جهّز ستوري بصورة أو فيديو. لا توجد مكافأة نقاط مقابل النشر في هذه المرحلة.'},
+  {id:'share',title:'شارك دعوة الموقع',icon:'fa-share-nodes',rewardPoints:null,rewardAvailable:false,status:referralReady?'no_reward':'unavailable',description:'شارك رابط دعوتك. لا تُصرف نقاط مقابل الضغط على المشاركة أو النسخ؛ المكافأة مرتبطة بدعوة مؤكدة على الخادم فقط.'},
+  {id:'watch-ad',title:'شاهد إعلانًا',icon:'fa-circle-play',rewardPoints:null,rewardAvailable:false,status:'coming_soon',description:'غير مفعّل. يلزم ربط مزود إعلانات وإثبات مشاهدة من الخادم قبل تحديد المكافأة.'},
+  {id:'top-up',title:'مكافآت الشحن',icon:'fa-wallet',rewardPoints:null,rewardAvailable:false,status:'coming_soon',description:'غير مفعّل. لن تُمنح نقاط إلا بعد ربط الدفع والتحقق من نجاح العملية فعليًا. لم تُحدد مكافأة الشحن بعد.'}
+ ];
+ return json({ok:true,accountId:user.id,balance:user.points,updatedAt:now,foundationOnly:true,emailVerified,referrals,publishing,tasks,activity:activity.slice(0,40),activityLimit:40,historyComplete:false,historyNote:'هذا سجل آخر الحركات المتاحة من الدعوات المؤكدة ورسوم النشر فقط؛ قد يشمل الرصيد عمليات أقدم لا تظهر هنا، وليس كشف حساب شاملًا.'});
+}
+
 async function signupFoundationRoute(request,env,path){
   if(!foundationOn(env))throw new HttpError(503,'نظام تأكيد البريد والدعوات قيد التجهيز؛ لم يتم إرسال أي كود.');
   const user=await session(request,env);
@@ -588,6 +626,7 @@ export async function handleApi(request, env, ctx = {}) {
     const snapshot = await readState(merchant,env);
     return json({ok:true,accountId:merchant.id,country:merchant.country,city:snapshot.profile.city});
   }
+  if (pathname === '/api/account/challenges') return accountChallenges(request,env);
   if (['/api/account/referrals','/api/auth/email/request','/api/auth/email/verify'].includes(pathname)) return signupFoundationRoute(request,env,pathname);
   if (pathname === '/api/owner/telegram-diagnostic') return ownerTelegramDiagnostic(request, env);
   if (pathname === '/api/owner/bootstrap' || pathname === '/api/owner/bootstrap/status') return ownerSetupRoute(request, env);

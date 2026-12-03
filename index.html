@@ -2345,6 +2345,12 @@
                     <i class="fa-solid fa-circle-half-stroke w-5 text-center text-indigo-500"></i>
                     <span>تبديل الوضع الليلي</span>
                 </button>
+                <!-- challenges:nav:start -->
+                <button type="button" id="drawerChallengesButton" onclick="switchTab('challenges'); toggleDrawer(false)" class="drawer-nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl text-sm font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800">
+                    <i class="fa-solid fa-trophy w-5 text-center text-orange-500"></i>
+                    <span>تحديات</span>
+                </button>
+                <!-- challenges:nav:end -->
             </nav>
         </div>
 
@@ -2632,6 +2638,17 @@
                 </div>
             </div>
         </section>
+
+        <!-- challenges:page:start -->
+        <section id="tab-challenges" class="tab-section hidden w-full max-w-full min-w-0 space-y-4" aria-label="تحديات وكسب النقاط">
+            <header class="flex flex-wrap items-center justify-between gap-3">
+                <div><h1 class="text-xl font-black">تحديات</h1><p class="text-xs text-gray-500 mt-1">دعواتك، مهامك، ورصيد نقاطك في مكان واحد</p></div>
+                <button type="button" onclick="loadChallenges()" class="px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 text-xs font-bold"><i class="fa-solid fa-rotate ml-1 text-orange-500"></i>تحديث</button>
+            </header>
+            <p id="challengesStatus" class="text-xs text-gray-500 leading-6" role="status" aria-live="polite"></p>
+            <div id="challengesContent" class="space-y-4 min-w-0"></div>
+        </section>
+        <!-- challenges:page:end -->
 
         <!-- ==================== القسم 7: البيانات الشخصية وحساب التاجر (Profile Data Tab) ==================== -->
         <section id="tab-profile-data" class="tab-section hidden space-y-4">
@@ -12132,11 +12149,49 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
     }
     pubInit();
 
+    /* challenges:foundation — server balance only; no click-to-earn or local points. */
+    const challengesState={data:null,accountId:null,request:0,filter:'tasks'};
+    const challengeBox='rounded-3xl border border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5';
+    const challengeAction='px-4 py-3 rounded-2xl bg-orange-500 text-white text-xs font-extrabold disabled:opacity-50 disabled:cursor-not-allowed';
+    function challengeNumber(value){return Number(value||0).toLocaleString('ar-EG');}
+    function challengeStatus(text,error=false){const n=document.getElementById('challengesStatus');if(n){n.textContent=text;n.style.color=error?'#dc2626':'';}}
+    function challengeSwitchFilter(filter){if(!['tasks','invites','activity'].includes(filter))return;challengesState.filter=filter;renderChallenges();}
+    async function loadChallenges(){
+      const root=document.getElementById('challengesContent'),accountId=state.authAccount?.id,version=++challengesState.request;
+      challengesState.accountId=accountId;challengesState.data=null;root.innerHTML='<p class="p-6 text-center text-sm text-gray-500" role="status">جارٍ تحميل الرصيد والتحديات من الخادم…</p>';
+      if(!accountId){root.innerHTML='<p class="p-6 text-sm">سجّل الدخول لعرض رصيدك وتحدياتك.</p>';return;}
+      challengeStatus('جارٍ التحديث…');
+      try{const result=await vicksApiRequest('/api/account/challenges');if(version!==challengesState.request||state.authAccount?.id!==accountId)return;if(result.accountId!==accountId)throw new Error('تعذر تأكيد الحساب؛ أعد تسجيل الدخول.');challengesState.data=result;renderChallenges();challengeStatus('الرصيد وسجل الحركات من الخادم. لا تُمنح نقاط لمجرد الضغط على المهام.');}
+      catch(error){if(version!==challengesState.request||state.authAccount?.id!==accountId)return;root.innerHTML='<div class="'+challengeBox+'"><p class="text-sm text-red-600">تعذر تحميل الرصيد؛ لا نعرض رصيدًا محليًا بديلًا.</p><button type="button" class="'+challengeAction+' mt-4" onclick="loadChallenges()">إعادة المحاولة</button></div>';challengeStatus(error.message,true);}
+    }
+    function renderChallenges(){
+      const d=challengesState.data,root=document.getElementById('challengesContent');if(!d||d.accountId!==state.authAccount?.id){if(root)root.innerHTML='';return;}
+      const r=d.referrals,filter=challengesState.filter;
+      const stat=(title,value,icon)=>`<div class="${challengeBox} min-w-0"><i class="fa-solid ${icon} text-orange-500 mb-2"></i><p class="text-2xl font-black">${challengeNumber(value)}</p><p class="text-xs text-gray-500 mt-1">${title}</p></div>`;
+      const tasks=d.tasks.map(t=>{
+        const status={available:'متاح بشروط',no_reward:'بدون مكافأة نقاط',pending_connection:'بانتظار الربط',paused:'المكافآت متوقفة',unavailable:'غير متاح الآن',coming_soon:'قريبًا'}[t.status]||'غير متاح';
+        const action={'invite':'دعوة صديق','share':'مشاركة الدعوة','publish-product':'فتح صفحة المنتج','publish-story':'فتح صفحة الستوري','watch-ad':'الإعلانات غير مفعّلة','top-up':'الشحن غير مفعّل'}[t.id];
+        const disabled=['watch-ad','top-up'].includes(t.id)||(['invite','share'].includes(t.id)&&!r.ready);
+        return `<article class="${challengeBox} flex flex-col gap-3 min-w-0"><div class="flex items-start justify-between gap-3"><div class="w-11 h-11 rounded-2xl bg-orange-50 dark:bg-orange-500/10 flex items-center justify-center shrink-0"><i class="fa-solid ${escapeHtml(t.icon)} text-orange-500"></i></div><span class="text-[10px] font-bold px-3 py-1 rounded-full bg-gray-50 dark:bg-slate-800 text-gray-500">${status}</span></div><h3 class="font-black text-sm">${escapeHtml(t.title)}</h3><p class="text-xs text-gray-500 dark:text-gray-400 leading-6 flex-1">${escapeHtml(t.description)}</p>${t.rewardPoints?`<p class="text-sm font-black text-orange-500">+${challengeNumber(t.rewardPoints)} نقطة <span class="text-[10px] text-gray-500">بعد التأكيد فقط</span></p>`:'<p class="text-[11px] text-gray-400">لا توجد مكافأة مفعّلة لهذه المهمة</p>'}<button type="button" class="${challengeAction}" ${disabled?'disabled':''} onclick="challengeTask('${t.id}')">${action}</button></article>`;
+      }).join('');
+      const inviteHtml=`<section class="${challengeBox} space-y-4"><div class="flex items-center gap-3"><i class="fa-solid fa-user-plus text-orange-500 text-xl"></i><div><h2 class="font-black">كبر مجتمع فيكس ماركت</h2><p class="text-xs text-gray-500 mt-1">كل دعوة ناجحة لها أثر — والمكافأة بعد التحقق الحقيقي.</p></div></div><p class="text-xs leading-6 text-gray-500">${!r.ready?'نظام الدعوات غير مفعّل أو لم تُجهّز جداوله بعد.':!r.rewardsEnabled?'تسجيل الدعوات متاح، لكن مكافآتها متوقفة حاليًا.':!r.verificationReady?'يمكن مشاركة دعوتك وتسجيل المدعوين، لكن توصيل تأكيد البريد ما زال غير جاهز. لا تُصرف نقاط بمجرد التسجيل.':'المكافأة 25 نقطة بعد تسجيل حساب جديد بكودك وتأكيد بريده على الخادم مرة واحدة، وليس بمجرد فتح الرابط.'}</p><label class="block text-xs font-bold" for="challengeInviteCode">كود دعوتك</label><div class="flex gap-2"><input id="challengeInviteCode" readonly dir="ltr" value="${escapeHtml(r.code||'')}" placeholder="غير متاح" class="min-w-0 flex-1 rounded-2xl p-3 border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm font-black"><button type="button" class="${challengeAction}" ${!r.ready?'disabled':''} onclick="challengeCopy('code')">نسخ الكود</button></div><label class="block text-xs font-bold" for="challengeInviteLink">رابط الدعوة</label><input id="challengeInviteLink" readonly dir="ltr" value="${escapeHtml(challengeInviteUrl())}" placeholder="غير متاح" class="w-full min-w-0 rounded-2xl p-3 border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-xs"><div class="flex flex-wrap gap-2"><button type="button" class="${challengeAction}" ${!r.ready?'disabled':''} onclick="challengeShare()"><i class="fa-solid fa-share-nodes ml-1"></i>مشاركة الدعوة</button><button type="button" class="${challengeAction}" ${!r.ready?'disabled':''} onclick="challengeCopy('link')">نسخ الرابط</button></div><div class="grid grid-cols-3 gap-2 text-center text-xs"><div class="p-3 rounded-2xl bg-gray-50 dark:bg-slate-800"><strong class="block text-lg">${challengeNumber(r.invitedCount)}</strong>سجّلوا بكودك</div><div class="p-3 rounded-2xl bg-gray-50 dark:bg-slate-800"><strong class="block text-lg">${challengeNumber(r.rewardedCount)}</strong>دعوات مكافأة</div><div class="p-3 rounded-2xl bg-gray-50 dark:bg-slate-800"><strong class="block text-lg">${challengeNumber(r.pendingCount)}</strong>لم تُصرف مكافأتها</div></div><p class="text-[11px] leading-6 text-gray-500">«لم تُصرف مكافأتها» لا يعني استحقاقها؛ يلزم استيفاء شروط التأكيد والتفعيل. لا نعرض بيانات المدعوين الشخصية.</p></section>`;
+      const rows=d.activity.map(item=>`<li class="flex items-center gap-3 py-4 border-b border-gray-100 dark:border-slate-800 last:border-0"><span class="w-9 h-9 rounded-xl bg-gray-50 dark:bg-slate-800 flex items-center justify-center shrink-0"><i class="fa-solid ${item.points>0?'fa-arrow-down text-green-600':'fa-arrow-up text-orange-500'}"></i></span><div class="flex-1 min-w-0"><p class="text-xs font-bold">${escapeHtml(item.label)}</p><time class="text-[10px] text-gray-500">${escapeHtml(new Date(item.createdAt).toLocaleString('ar-EG'))}</time></div><strong class="text-sm whitespace-nowrap ${item.points>0?'text-green-600':'text-orange-500'}" dir="ltr">${item.points>0?'+':'−'}${challengeNumber(Math.abs(item.points))}</strong></li>`).join('');
+      root.innerHTML=`<section class="rounded-3xl bg-slate-900 dark:bg-slate-800 text-white p-5 sm:p-7 overflow-hidden"><div class="flex items-center justify-between gap-3"><div><p class="text-xs text-orange-300 font-bold">رصيدك الحقيقي</p><p class="mt-3"><strong id="challengeBalance" class="text-4xl font-black">${challengeNumber(d.balance)}</strong> <span class="text-sm text-gray-300">نقطة</span></p></div><div class="w-16 h-16 rounded-3xl bg-orange-500/15 flex items-center justify-center"><i class="fa-solid fa-coins text-3xl text-orange-400"></i></div></div><p class="text-[11px] text-gray-300 mt-4 leading-6">آخر قراءة من الخادم: ${escapeHtml(new Date(d.updatedAt).toLocaleTimeString('ar-EG'))}. مشاركة الموقع أو مشاهدة زر مهمة لا يضيفان نقاطًا.</p></section><div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${stat('نقاط دعوات مؤكدة',r.earnedPoints,'fa-gift')}${stat('حسابات سجّلت بدعوتك',r.invitedCount,'fa-users')}${stat('منتجات نشطة',d.publishing.activeProducts,'fa-box-open')}${stat('ستوري نشط',d.publishing.activeStories,'fa-photo-film')}</div><div class="rounded-2xl bg-orange-50 dark:bg-orange-500/10 p-4 text-xs leading-6 text-orange-700 dark:text-orange-300">هذه مرحلة تجهيز التحديات. الشحن والإعلانات غير مفعّلين، ومكافآت النشر والمشاركة لم تُفعّل. مكافأة الدعوة تتبع نظام التأكيد الموجود فقط.</div><nav aria-label="أقسام التحديات" class="grid grid-cols-3 gap-2">${[['tasks','المهام'],['invites','الدعوات'],['activity','سجل النقاط']].map(([key,label])=>`<button type="button" aria-pressed="${filter===key}" onclick="challengeSwitchFilter('${key}')" class="rounded-2xl py-3 text-xs font-extrabold ${filter===key?'bg-orange-500 text-white':'bg-white dark:bg-slate-900 text-gray-500 border border-gray-100 dark:border-slate-800'}">${label}</button>`).join('')}</nav>${filter==='tasks'?`<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${tasks}</div>`:filter==='invites'?inviteHtml:`<section class="${challengeBox}"><h2 class="font-black text-sm">آخر حركات النقاط المتاحة</h2><p class="text-[11px] text-gray-500 leading-6 mt-2">${escapeHtml(d.historyNote)}</p>${rows?`<ul>${rows}</ul>`:'<p class="text-center text-xs text-gray-500 py-10">لا توجد حركات مسجلة في المصادر المتاحة حتى الآن.</p>'}<p class="text-[10px] text-gray-400 mt-3">حتى ${challengeNumber(d.activityLimit)} حركة حديثة. الحركات المجانية لا تُحتسب كمكسب نقاط.</p></section>`}`;
+    }
+    function challengeInviteUrl(){const r=challengesState.data?.referrals;if(!r?.ready||!r.code)return '';const u=new URL(location.pathname,location.origin);u.searchParams.set('ref',r.code);return u.href;}
+    async function challengeCopy(kind){const id=kind==='code'?'challengeInviteCode':'challengeInviteLink',node=document.getElementById(id),text=node?.value;if(!text)return;try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);else{node.focus();node.select();if(!document.execCommand('copy'))throw new Error();}challengeStatus('تم النسخ. لا تُمنح نقاط مقابل النسخ؛ المكافأة بعد دعوة مؤكدة فقط.');}catch{node.focus();node.select();challengeStatus('اضغط مطولًا على النص المحدد ثم اختر نسخ.');}}
+    async function challengeShare(){const url=challengeInviteUrl();if(!url)return;if(navigator.share){try{await navigator.share({title:'دعوة إلى فيكس ماركت',text:'انضم لفيكس ماركت من رابط دعوتي',url});challengeStatus('تم فتح مشاركة الدعوة. المكافأة ليست مقابل المشاركة وحدها.');}catch(e){if(e.name!=='AbortError')challengeStatus('تعذر فتح المشاركة؛ استخدم نسخ الرابط.',true);}}else{challengeSwitchFilter('invites');await challengeCopy('link');}}
+    function challengeTask(id){if(['invite','share'].includes(id)){challengeSwitchFilter('invites');document.getElementById('challengesContent').scrollIntoView({block:'start',behavior:'smooth'});}else if(id==='publish-product')pubOpen('product');else if(id==='publish-story')pubOpen('story');}
+    async function challengesHandleInvite(){const ref=new URL(location.href).searchParams.get('ref');if(state.authAccount||!ref||!/^[A-Z0-9]{6,24}$/i.test(ref))return;try{const config=signupFoundationConfig||await loadSignupFoundationConfig();if(state.authAccount||!config.foundationEnabled)return;document.getElementById('authSignupReferralCode').value=ref.toUpperCase();openAuthPortalPage('signup');}catch{}}
+    const challengesPreviousSwitch=switchTab;
+    switchTab=function(tab){challengesPreviousSwitch(tab);if(tab==='challenges')loadChallenges();};
+
     /* Initial Boot */
     loadSignupFoundationConfig().then(() => refreshSignupFoundationAccount()).catch(() => {});
     initAuthPortalBindings();
     renderAll();
     initializeServerSession().then(() => {
+      challengesHandleInvite();
       const current = new URL(window.location.href);
       const result = current.searchParams.get('vm_google');
       const error = current.searchParams.get('vm_google_error');
