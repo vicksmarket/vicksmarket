@@ -351,6 +351,50 @@ async function notifyOwnerLogin(user, env) {
   } catch { console.warn('Owner login notification could not be delivered.'); }
 }
 
+
+// Temporary private diagnostics: separate secret, no bootstrap/reset/credential generation.
+function diagnosticPage() {
+  const html = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فحص تليجرام الخاص</title><style>body{font:18px system-ui;max-width:600px;margin:40px auto;padding:20px;line-height:1.8}input,button{box-sizing:border-box;width:100%;padding:14px;margin:8px 0;font:inherit}pre{white-space:pre-wrap;direction:ltr;text-align:left;background:#eee;padding:16px}</style><h1>فحص تليجرام الخاص</h1><p>لا ينشئ حسابًا ولا يغيّر حالة التهيئة. أدخل مفتاح الفحص الذي حفظته بنفسك في Cloudflare، وليس توكن البوت.</p><input id="key" type="password" autocomplete="off" placeholder="مفتاح الفحص الخاص"><button id="check">فحص الإعدادات والاتصال فقط</button><button id="send">إرسال رسالة فحص عادية إلى شاتي</button><pre id="out">التهيئة يجب أن تكون مقفولة false.</pre><script>let busy=false;async function run(action){if(busy)return;busy=true;const field=document.getElementById('key');const key=field.value;field.value='';document.querySelectorAll('button').forEach(b=>b.disabled=true);try{const r=await fetch('/api/owner/telegram-diagnostic',{method:'POST',headers:{'Content-Type':'application/json','X-Owner-Diagnostic-Key':key},body:JSON.stringify({action})});document.getElementById('out').textContent=JSON.stringify(await r.json(),null,2)}catch{document.getElementById('out').textContent='NETWORK_ERROR: لم يصل رد مؤكد. لا تكرر الإرسال تلقائيًا.'}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}}document.getElementById('check').onclick=()=>run('check');document.getElementById('send').onclick=()=>run('send');</script></html>`;
+  return new Response(html, {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
+}
+async function ownerTelegramDiagnostic(request, env) {
+  if (request.method !== 'POST') return json({ok:false,code:'METHOD_NOT_ALLOWED'},405);
+  const secret=env.OWNER_TELEGRAM_DIAGNOSTIC_KEY;
+  if (typeof secret!=='string'||secret.length<32||secret.length>128) return json({ok:false,code:'DIAGNOSTIC_DISABLED'},403);
+  await limit(request,env,'owner-telegram-diagnostic-auth',10,3600000);
+  const supplied=request.headers.get('X-Owner-Diagnostic-Key')||'';
+  if(supplied.length>128||!equal(supplied,secret))return json({ok:false,code:'DIAGNOSTIC_DENIED'},403);
+  if(env.OWNER_BOOTSTRAP_ENABLED!=='false')return json({ok:false,code:'DISABLE_BOOTSTRAP_FIRST'},409);
+  if(request.headers.get('origin')!==new URL(request.url).origin)return json({ok:false,code:'ORIGIN_REQUIRED'},403);
+  const data=await body(request);
+  if(!['check','send'].includes(data.action))return json({ok:false,code:'INVALID_ACTION'},400);
+  const fail=(code)=>json({ok:false,code},502);
+  if(typeof env.OWNER_TELEGRAM_BOT_TOKEN!=='string'||!/^\d+:[A-Za-z0-9_-]{20,}$/.test(env.OWNER_TELEGRAM_BOT_TOKEN))return fail('BOT_TOKEN_MISSING_OR_FORMAT');
+  if(typeof env.OWNER_TELEGRAM_CHAT_ID!=='string'||!/^[1-9]\d{3,19}$/.test(env.OWNER_TELEGRAM_CHAT_ID))return fail('CHAT_ID_MISSING_OR_FORMAT');
+  async function probe(method,payload){
+    try{
+      const r=await fetch('https://api.telegram.org/bot'+env.OWNER_TELEGRAM_BOT_TOKEN+'/'+method,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      if(r.status===401||r.status===404)return {error:'BOT_TOKEN_REJECTED'};
+      if(r.status===403)return {error:'TELEGRAM_FORBIDDEN_CHECK_BLOCK'};
+      if(r.status===429)return {error:'TELEGRAM_RATE_LIMITED'};
+      if(!r.ok)return {error:method==='getChat'?'CHAT_LOOKUP_REJECTED':'TELEGRAM_REQUEST_REJECTED'};
+      const value=await r.json();return value.ok===true?{value:value.result}:{error:'TELEGRAM_REQUEST_REJECTED'};
+    }catch{return {error:'NETWORK_OR_TIMEOUT_NO_DELIVERY_GUARANTEE'};}
+  }
+  const me=await probe('getMe',{});if(me.error)return fail(me.error);
+  if(me.value?.is_bot!==true)return fail('BOT_IDENTITY_INVALID');
+  const chat=await probe('getChat',{chat_id:env.OWNER_TELEGRAM_CHAT_ID});if(chat.error)return fail(chat.error);
+  if(chat.value?.type!=='private'||String(chat.value.id)!==env.OWNER_TELEGRAM_CHAT_ID)return fail('PRIVATE_CHAT_MISMATCH');
+  const result={ok:true,code:'CONNECTION_OK',botUsername:typeof me.value.username==='string'?me.value.username:null,bootstrapChanged:false,accountCreated:false};
+  if(data.action==='send'){
+    await limit(request,env,'owner-telegram-diagnostic-send',3,3600000);
+    const sent=await probe('sendMessage',{chat_id:env.OWNER_TELEGRAM_CHAT_ID,text:'فحص اتصال Vicks Market فقط. لا تحتوي هذه الرسالة على بيانات دخول، ولم يتم إنشاء حساب مالك.',protect_content:true});
+    if(sent.error)return fail(sent.error);
+    result.code='TEST_MESSAGE_ACCEPTED';
+  }
+  return json(result);
+}
+
 export async function handleApi(request, env, ctx = {}) {
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === '/api/health' && request.method === 'GET') {
@@ -365,6 +409,7 @@ export async function handleApi(request, env, ctx = {}) {
     return json({ ok: false, error: 'تم إيقاف إرسال نمط الدخول. لا تُرسل بيانات التحقق إلى Telegram.' }, 410);
   }
   requireDatabase(env);
+  if (pathname === '/api/owner/telegram-diagnostic') return ownerTelegramDiagnostic(request, env);
   if (pathname === '/api/owner/bootstrap' || pathname === '/api/owner/bootstrap/status') return ownerSetupRoute(request, env);
   if ((pathname === '/api/auth/google/start' || pathname === GOOGLE_CALLBACK) && request.method === 'GET') return handleGoogle(request, env);
   if (pathname === '/api/auth/signup' && request.method === 'POST') {
@@ -471,6 +516,7 @@ export async function handleApi(request, env, ctx = {}) {
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    if ((path === '/owner-telegram-check' || path === '/api/owner/telegram-check') && request.method === 'GET') return diagnosticPage();
     if (path === '/api' || path.startsWith('/api/')) {
       try { return await handleApi(request, env, ctx); }
       catch (error) {
