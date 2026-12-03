@@ -1,6 +1,7 @@
+import { deletionTableExists, accountDeletion, purgeAccount, runDeletionMaintenance, handleAccountDeletion } from './account-deletion-server.js';
 import { handlePublishing } from './publishing-server.js';
 // Cloudflare Worker + existing env.DB (D1). No database/API secrets in browser code.
-export const LEGAL_VERSION = '2026-12-01.v1';
+export const LEGAL_VERSION = '2026-12-01.v2';
 function legalConsent(data,method='password'){
   if(data.privacyAccepted!==true||data.legalVersion!==LEGAL_VERSION)throw new HttpError(428,'يلزم الموافقة على شروط الاستخدام والاطلاع على سياسة الخصوصية بالنسخة الحالية لإنشاء الحساب.');
   return {accepted:true,version:LEGAL_VERSION,acceptedAt:Date.now(),method};
@@ -96,20 +97,29 @@ async function session(request, env) {
   const user = await env.DB.prepare(`SELECT a.* FROM vm_sessions s JOIN vm_accounts a ON a.id=s.account_id
     WHERE s.token_hash=? AND s.expires_at>?`).bind(await digest(token), Date.now()).first();
   if (!user) throw new HttpError(401, 'انتهت جلسة الدخول، سجّل الدخول مجدداً');
+  if(user.role==='merchant'&&await deletionTableExists(env)&&await accountDeletion(env,user.id))throw new HttpError(401,'الحساب بانتظار الحذف؛ سجّل الدخول مجددًا قبل انتهاء السبعة أيام لإلغاء الطلب.');
   return user;
 }
 function sessionCookie(token) { return `${COOKIE}=${token}; Path=/; Max-Age=${SESSION_MS / 1000}; HttpOnly; Secure; SameSite=Strict`; }
 async function createSession(user, request, env) {
-  const token = randomHex();
-  const oldToken = request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-vm_session=([a-f0-9]{64})(?:;|$)/)?.[1];
-  const statements = [
-    env.DB.prepare('DELETE FROM vm_sessions WHERE expires_at<=?').bind(Date.now()),
-    env.DB.prepare('DELETE FROM vm_rate_limits WHERE reset_at<=?').bind(Date.now()),
-    env.DB.prepare('INSERT INTO vm_sessions(token_hash,account_id,expires_at) VALUES(?,?,?)').bind(await digest(token), user.id, Date.now() + SESSION_MS),
-  ];
-  if (oldToken) statements.push(env.DB.prepare('DELETE FROM vm_sessions WHERE token_hash=?').bind(await digest(oldToken)));
-  await env.DB.batch(statements);
-  return json({ ok: true, account: publicAccount(user), email: user.email, roleLabel: user.role === 'owner' ? 'مالك الموقع والأدمن' : 'تاجر' }, 200, { 'Set-Cookie': sessionCookie(token) });
+  const token=randomHex(),tokenHash=await digest(token);
+  const oldToken=request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-vm_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const hasLifecycle=user.role==='merchant'&&await deletionTableExists(env);
+  if(hasLifecycle){const pending=await accountDeletion(env,user.id);if(pending&&(pending.status==='purging'||pending.due_at<=Date.now())){try{await purgeAccount(env,user.id);}catch{console.error('Account cleanup deferred; expired account remains locked.');}throw new HttpError(410,'انتهت مهلة السبعة أيام؛ الحساب محذوف أو قيد التنظيف النهائي ولا يمكن استرجاعه بتسجيل الدخول.');}}
+  const now=Date.now(),statements=[];
+  let cancelIndex=-1;
+  if(hasLifecycle){cancelIndex=statements.length;statements.push(env.DB.prepare("DELETE FROM vm_account_deletions WHERE account_id=? AND status='pending' AND due_at>? RETURNING account_id").bind(user.id,now));}
+  statements.push(env.DB.prepare('DELETE FROM vm_sessions WHERE expires_at<=?').bind(now),env.DB.prepare('DELETE FROM vm_rate_limits WHERE reset_at<=?').bind(now));
+  const sessionIndex=statements.length;
+  const guard=hasLifecycle?' AND NOT EXISTS(SELECT 1 FROM vm_account_deletions WHERE account_id=?)':'';
+  const values=[tokenHash,now+SESSION_MS,user.id];if(hasLifecycle)values.push(user.id);
+  statements.push(env.DB.prepare('INSERT INTO vm_sessions(token_hash,account_id,expires_at) SELECT ?,id,? FROM vm_accounts WHERE id=?'+guard).bind(...values));
+  if(oldToken)statements.push(env.DB.prepare('DELETE FROM vm_sessions WHERE token_hash=?').bind(await digest(oldToken)));
+  if(hasLifecycle&&user.password_hash==='!google-only'&&new URL(request.url).pathname===GOOGLE_CALLBACK)statements.push(env.DB.prepare('INSERT INTO vm_deletion_reauth(session_hash,account_id,expires_at) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM vm_sessions WHERE token_hash=?)').bind(tokenHash,user.id,now+10*60*1000,tokenHash));
+  const result=await env.DB.batch(statements);
+  if(!result[sessionIndex]?.meta?.changes)throw new HttpError(410,'الحساب غير متاح أو انتهت مهلة استرجاعه.');
+  const deletionCancelled=cancelIndex>=0&&result[cancelIndex].results.length>0;
+  return json({ok:true,account:publicAccount(user),email:user.email,roleLabel:user.role==='owner'?'مالك الموقع والأدمن':'تاجر',...(deletionCancelled?{deletionCancelled:true}:{})},200,{'Set-Cookie':sessionCookie(token)});
 }
 // Google authorization-code flow. No provider tokens or secrets reach browser storage.
 const GOOGLE_COOKIE = '__Host-vm_google';
@@ -234,10 +244,11 @@ async function handleGoogle(request, env) {
     const identity = await verifyGoogleIdToken(tokens.id_token, config, pending.nonce);
     const user = await googleAccount(identity, env,pending.nonce.endsWith('.legal-'+LEGAL_VERSION));
     const signedIn = await createSession(user, request, env);
-    return redirect('/?vm_google=success', [signedIn.headers.get('Set-Cookie'), googleCookie()]);
+    const signedResult=await signedIn.clone().json();
+    return redirect('/?vm_google=success'+(signedResult.deletionCancelled?'&vm_restored=1':''), [signedIn.headers.get('Set-Cookie'), googleCookie()]);
   } catch (error) {
     // Fixed codes only: never echo Google errors, authorization codes, SQL or secrets.
-    return redirect('/?vm_google_error=' + (error instanceof HttpError && error.status === 409 ? 'existing_account' : error instanceof HttpError && error.status === 428 ? 'legal_required' : 'failed'), [googleCookie()]);
+    return redirect('/?vm_google_error=' + (error instanceof HttpError && error.status === 409 ? 'existing_account' : error instanceof HttpError && error.status === 428 ? 'legal_required' : error instanceof HttpError && error.status===410 ? 'account_deleted' : 'failed'), [googleCookie()]);
   }
 }
 async function readState(user, env) {
@@ -452,7 +463,7 @@ async function signupReferral(data,env){
   }
   if(!code)return null;
   const row=await env.DB.prepare("SELECT c.account_id,c.code FROM vm_referral_codes c JOIN vm_accounts a ON a.id=c.account_id WHERE c.code=? COLLATE NOCASE AND a.role='merchant'").bind(code).first();
-  if(!row)throw new HttpError(400,'كود الدعوة غير صحيح');
+  if(!row||(await deletionTableExists(env)&&await accountDeletion(env,row.account_id)))throw new HttpError(400,'كود الدعوة غير متاح');
   return row;
 }
 async function ensureReferralCode(user,env){
@@ -627,10 +638,11 @@ export async function handleApi(request, env, ctx = {}) {
   if (pathname === '/api/catalog' || pathname.startsWith('/api/publishing/') || pathname.startsWith('/api/media/') || pathname === '/api/merchant/publications' || pathname.startsWith('/api/merchant/publications/') || /^\/api\/products\/[a-f0-9]{32}(?:\/rating)?$/.test(pathname)) {
     return handlePublishing(request,env,{HttpError,json,body,text,session,limit,randomHex,digest,readState});
   }
+  if(['/api/account/deletion','/api/account/deletion/request'].includes(pathname))return handleAccountDeletion(request,env,{HttpError,json,session,body,limit,passwordHash,equal,digest});
   const merchantLocationMatch = pathname.match(/^\/api\/merchants\/([0-9]{10})\/location$/);
   if (merchantLocationMatch && request.method === 'GET') {
     const merchant = await env.DB.prepare("SELECT * FROM vm_accounts WHERE id=? AND role='merchant'").bind(merchantLocationMatch[1]).first();
-    if (!merchant) throw new HttpError(404,'حساب التاجر غير موجود');
+    if (!merchant||(await deletionTableExists(env)&&await accountDeletion(env,merchant.id))) throw new HttpError(404,'حساب التاجر غير موجود');
     const snapshot = await readState(merchant,env);
     return json({ok:true,accountId:merchant.id,country:merchant.country,city:snapshot.profile.city});
   }
@@ -761,6 +773,7 @@ export async function handleApi(request, env, ctx = {}) {
   return json({ ok: false, error: 'المسار غير موجود' }, 404);
 }
 export default {
+  async scheduled(controller,env,ctx){const task=runDeletionMaintenance(env);if(ctx?.waitUntil){ctx.waitUntil(task);return;}await task;},
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     if ((path === '/owner-telegram-check' || path === '/api/owner/telegram-check') && request.method === 'GET') return diagnosticPage();
@@ -774,7 +787,7 @@ export default {
       }
     }
     // Defense in depth in addition to .assetsignore: never publish server/config/test source.
-    if (/(?:^|\/)(?:(?:worker|publishing-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
+    if (/(?:^|\/)(?:(?:worker|publishing-server|account-deletion-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
   },
 };

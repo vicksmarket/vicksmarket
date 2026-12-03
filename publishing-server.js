@@ -1,3 +1,4 @@
+import { deletionTableExists } from './account-deletion-server.js';
 // Real shared publications. No deployment, purchase, secret, or browser-trusted balances.
 export const PUBLISH_MALLS = [
  {id:'deals-shelf',name:'DAILY DEALS • رف العروض',cost:0},
@@ -12,7 +13,7 @@ export const PUBLISH_MALLS = [
 const CATEGORIES=['إلكترونيات','ملابس وأزياء','عطور وتجميل','منزل ومطبخ','السوبر ماركت','أخرى'];
 const LIMITS={image:8*1024*1024,video:40*1024*1024,audio:12*1024*1024};
 const TYPES={image:['image/jpeg','image/png','image/webp','image/gif'],video:['video/mp4','video/webm'],audio:['audio/mpeg','audio/wav','audio/ogg','audio/mp4','audio/aac','audio/webm']};
-const active="p.deleted=0 AND (p.expires_at IS NULL OR p.expires_at>?)";
+const baseActive="p.deleted=0 AND (p.expires_at IS NULL OR p.expires_at>?)";
 const idOK=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const url=id=>'/api/media/'+id;
 const config=env=>({ok:true,enabled:env.PUBLIC_PUBLISHING_ENABLED==='true',mediaReady:!!(env.MEDIA?.put&&env.MEDIA?.get),malls:PUBLISH_MALLS,categories:CATEGORIES,limits:LIMITS,storyLifetimeHours:24});
@@ -45,10 +46,13 @@ export async function handlePublishing(request,env,h){
  if(path==='/api/catalog'&&method==='GET'&&env.PUBLIC_PUBLISHING_ENABLED!=='true')return json({ok:true,enabled:false,products:[],stories:[],nextCursor:null});
  if(env.PUBLIC_PUBLISHING_ENABLED!=='true')fail(503,'النشر العام غير مفعّل بعد؛ لم يتم نشر محتوى أو خصم نقاط.');
  const db=env.DB,now=Date.now();
+ const hidingDeletions=await deletionTableExists(env);
+ const active=baseActive+(hidingDeletions?' AND NOT EXISTS(SELECT 1 FROM vm_account_deletions del WHERE del.account_id=p.account_id)':'');
+ const visibleAccount=hidingDeletions?' AND NOT EXISTS(SELECT 1 FROM vm_account_deletions del WHERE del.account_id=p.account_id)':'';
  async function merchant(){const u=await session(request,env);if(u.role!=='merchant')fail(403,'النشر من حساب تاجر فقط');return u;}
  async function rows(stmt){return (await stmt.all()).results;}
  async function asset(id,user,kind){if(!idOK(id))fail(400,'معرّف ملف غير صالح');const a=await db.prepare('SELECT * FROM vm_media WHERE id=? AND account_id=?').bind(id,user.id).first();if(!a|| (kind&&a.kind!==kind))fail(400,'الملف لا يخص الحساب أو نوعه غير صحيح');return a;}
- async function publication(id,own){if(!idOK(id))fail(404,'المحتوى غير موجود');const p=await db.prepare('SELECT * FROM vm_publications WHERE id=? AND deleted=0').bind(id).first();if(!p||(own&&p.account_id!==own.id))fail(404,'المحتوى غير موجود أو لا تملك صلاحية تعديله');return p;}
+ async function publication(id,own){if(!idOK(id))fail(404,'المحتوى غير موجود');const p=await db.prepare("SELECT p.* FROM vm_publications p JOIN vm_accounts owner ON owner.id=p.account_id WHERE p.id=? AND p.deleted=0 AND owner.role='merchant'"+visibleAccount).bind(id).first();if(!p||(own&&p.account_id!==own.id))fail(404,'المحتوى غير موجود أو لا تملك صلاحية تعديله');return p;}
  async function dtoMany(publications){
   const mapped=new Map();
   // Keep D1 usage within free-plan query/parameter limits, even for 500 own posts.
@@ -58,7 +62,7 @@ export async function handlePublishing(request,env,h){
     (SELECT COUNT(*) FROM vm_product_ratings r WHERE r.product_id=p.id) AS rating_count,
     (SELECT COALESCE(AVG(stars),0) FROM vm_product_ratings r WHERE r.product_id=p.id) AS rating_average
     FROM vm_publications p JOIN vm_accounts a ON a.id=p.account_id LEFT JOIN vm_merchant_state s ON s.account_id=a.id
-    WHERE p.id IN (${ids.map(()=>'?').join(',')}) AND a.role='merchant'`).bind(...ids));
+    WHERE p.id IN (${ids.map(()=>'?').join(',')}) AND a.role='merchant'${visibleAccount}`).bind(...ids));
    for(const p of found){const data=JSON.parse(p.data);let city='';try{city=JSON.parse(p.merchant_data||'{}').profile?.city||'';}catch{}
     mapped.set(p.id,{...data,id:p.id,kind:p.kind,mallId:p.mall_id,revision:p.revision,createdAt:p.created_at,expiresAt:p.expires_at,sellerId:p.seller_id,sellerName:p.store_name,sellerPhone:p.phone,country:p.country,city,images:(data.imageIds||[]).map(url),mediaUrl:data.mediaId?url(data.mediaId):null,musicUrl:data.musicId?url(data.musicId):null,rating:p.kind==='product'?Math.round(p.rating_average*10)/10:0,ratingCount:p.kind==='product'?p.rating_count:0});
    }
@@ -98,6 +102,11 @@ export async function handlePublishing(request,env,h){
   const reserve=await db.prepare(`INSERT INTO vm_media(id,account_id,object_key,kind,content_type,bytes,created_at) SELECT ?,?,?,?,?,?,? WHERE COALESCE((SELECT SUM(bytes) FROM vm_media WHERE account_id=?),0)+?<=? RETURNING id`).bind(id,user.id,key,kind,type,bytes.length,now,user.id,bytes.length,200*1024*1024).first();
   if(!reserve)fail(413,'تجاوزت مساحة الملفات المخصصة للحساب (200 ميجابايت)');
   try{await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:type}});}catch{await db.prepare('DELETE FROM vm_media WHERE id=?').bind(id).run();fail(503,'تعذر تخزين الملف؛ لم يتم نشره.');}
+  // A purge can complete while an already-authorized R2 upload is in flight.
+  if(hidingDeletions&&!await db.prepare('SELECT id FROM vm_accounts WHERE id=?').bind(user.id).first()){
+   await db.prepare('INSERT OR IGNORE INTO vm_deletion_media_jobs(object_key,created_at) VALUES(?,?)').bind(key,Date.now()).run();
+   fail(410,'الحساب محذوف؛ جُدولت إزالة الملف المتأخر.');
+  }
   return json({ok:true,media:{id,url:url(id),kind,bytes:bytes.length}});
  }
  const mediaDelete=path.match(/^\/api\/publishing\/media\/([a-f0-9]{32})\/delete$/);
