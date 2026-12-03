@@ -1993,9 +1993,24 @@
                 <div id="authSignupPasswordError" class="field-error"></div>
               </div>
 
+              <!-- signup-foundation:referral:start -->
+              <div id="signupReferralField" class="field" hidden style="display:none">
+                <label for="authSignupReferralCode" class="field-label">كود الدعوة (اختياري)</label>
+                <div class="input-wrap">
+                  <input id="authSignupReferralCode" name="referralCode" type="text" dir="ltr" maxlength="24" autocomplete="off" class="field-input" placeholder="حروف إنجليزية وأرقام" />
+                </div>
+                <div class="strength-meta">يحصل صاحب الكود على 25 نقطة بعد تأكيد بريدك الإلكتروني، مرة واحدة.</div>
+              </div>
+              <!-- signup-foundation:referral:end -->
               <!-- 6) اختبار الروبوت (التحقق البشري) -->
               <div class="field">
                 <span class="field-label">التحقق الأمني</span>
+                <!-- signup-foundation:turnstile:start -->
+                <div id="signupTurnstileField" hidden>
+                  <div id="signupTurnstileWidget"></div>
+                  <div id="signupTurnstileStatus" class="strength-meta" role="status">جارٍ تجهيز التحقق البشري…</div>
+                </div>
+                <!-- signup-foundation:turnstile:end -->
                 <div id="authRobotCard" class="captcha-card">
                   <div
                     role="checkbox"
@@ -2722,6 +2737,23 @@
                     </div>
                 </div>
 
+                <!-- signup-foundation:account:start -->
+                <section id="accountReferralPanel" class="space-y-4 text-xs" hidden aria-label="الدعوات وتأكيد البريد">
+                    <label for="accountReferralCode" class="block font-bold text-gray-700 dark:text-gray-300 mb-1">كود دعوتك الشخصي</label>
+                    <div class="flex items-center gap-2">
+                        <input id="accountReferralCode" type="text" dir="ltr" readonly class="w-full min-w-0 px-4 py-3 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold" aria-label="كود دعوتك الشخصي" />
+                        <button type="button" onclick="copyAccountReferralCode()" class="block font-bold text-gray-700 dark:text-gray-300 mb-1">نسخ</button>
+                    </div>
+                    <p id="accountReferralStats"></p>
+                    <p id="accountEmailStatus" role="status" aria-live="polite"></p>
+                    <div id="accountEmailControls" class="space-y-4" hidden>
+                        <button type="button" onclick="requestAccountEmailCode(this)" class="block font-bold text-gray-700 dark:text-gray-300 mb-1">إرسال كود تأكيد البريد</button>
+                        <label for="accountEmailCode" class="block font-bold text-gray-700 dark:text-gray-300 mb-1">كود التأكيد</label>
+                        <input id="accountEmailCode" type="text" inputmode="numeric" dir="ltr" autocomplete="one-time-code" maxlength="6" class="w-full min-w-0 px-4 py-3 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold" placeholder="6 أرقام" />
+                        <button type="button" onclick="verifyAccountEmailCode(this)" class="block font-bold text-gray-700 dark:text-gray-300 mb-1">تأكيد البريد</button>
+                    </div>
+                </section>
+                <!-- signup-foundation:account:end -->
                 <form id="profileDataForm" onsubmit="saveProfileTabChanges(event)" class="space-y-4 text-xs">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
@@ -9006,6 +9038,7 @@
     }
 
     function authResetRobotVerification() {
+      resetSignupTurnstile();
       authIsRobotVerified = false;
       authCurrentMathAnswer = null;
       const card = document.getElementById('authRobotCard');
@@ -9026,6 +9059,7 @@
     }
 
     function authStartRobotChallenge() {
+      if (signupFoundationConfig?.turnstileEnabled) return;
       if (authIsRobotVerified) return;
       const panel = document.getElementById('authRobotChallengePanel');
       if (!panel) return;
@@ -9292,6 +9326,12 @@
         signupForm.addEventListener('submit', async (e) => {
           e.preventDefault();
           authClearAllErrors();
+          try {
+            if (!signupFoundationConfig) await loadSignupFoundationConfig();
+          } catch (error) {
+            authShowFieldError('authRobotCard', 'authSignupRobotError', 'تعذر تحميل إعدادات التسجيل؛ حاول مجددًا.');
+            return;
+          }
 
           const storeName = document.getElementById('authSignupStoreName').value.trim();
           const email = document.getElementById('authSignupEmail').value.trim();
@@ -9329,7 +9369,7 @@
             valid = false;
           }
 
-          if (!authIsRobotVerified) {
+          if (signupFoundationConfig?.turnstileEnabled ? !signupTurnstileToken : !authIsRobotVerified) {
             authShowFieldError('authRobotCard', 'authSignupRobotError', 'يرجى إتمام اختبار التحقق البشري (أنا لست روبوت) أولاً.');
             valid = false;
           }
@@ -9343,7 +9383,7 @@
 
           try {
             const fullPhone = `${authActiveCountry.code}${localDigits}`;
-            const response = await vicksApiRequest('/api/auth/signup', { storeName, email, password, phone: fullPhone, country: authActiveCountry.name });
+            const response = await vicksApiRequest('/api/auth/signup', { storeName, email, password, phone: fullPhone, country: authActiveCountry.name, referralCode: signupFoundationConfig?.foundationEnabled ? document.getElementById('authSignupReferralCode').value.trim() : '', turnstileToken: signupTurnstileToken });
             await acceptServerAccount(response.account);
             ensureSellerProfile(storeName, { phone: fullPhone });
             showToast(`تم إنشاء حساب متجر "${storeName}" بنجاح!`);
@@ -9353,6 +9393,7 @@
             authResetRobotVerification();
             openControlPanelPage('overview');
           } catch (error) {
+            resetSignupTurnstile();
             authShowFieldError('authSignupEmail', 'authSignupEmailError', error.message);
           } finally {
             btn.disabled = false;
@@ -12300,6 +12341,101 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         }
       });
     }
+    // Signup foundation: external delivery and Turnstile are runtime-gated by the server.
+    let signupFoundationConfig = null;
+    let signupTurnstileToken = '';
+    let signupTurnstileWidget = null;
+    let signupTurnstileLoading = null;
+    async function loadSignupFoundationConfig() {
+      const config = await vicksApiRequest('/api/auth/signup/config');
+      signupFoundationConfig = config;
+      document.getElementById('signupReferralField').hidden = !config.foundationEnabled;
+      document.getElementById('signupReferralField').style.display = config.foundationEnabled ? '' : 'none';
+      document.getElementById('signupTurnstileField').hidden = !config.turnstileEnabled;
+      document.getElementById('authRobotCard').hidden = config.turnstileEnabled;
+      document.getElementById('authRobotCard').style.display = config.turnstileEnabled ? 'none' : ''; 
+      if (config.turnstileEnabled) {
+        document.getElementById('authRobotChallengePanel').classList.remove('is-open');
+        if (!config.turnstileSiteKey) throw new Error('التحقق البشري لم تكتمل إعداداته بعد');
+        loadSignupTurnstile().catch(() => {
+          document.getElementById('signupTurnstileStatus').textContent = 'تعذر تحميل التحقق البشري؛ حدّث الصفحة للمحاولة مجددًا.';
+        });
+      }
+      return config;
+    }
+    function loadSignupTurnstile() {
+      if (signupTurnstileLoading) return signupTurnstileLoading;
+      signupTurnstileLoading = new Promise((resolve, reject) => {
+        let timer;
+        const ready = () => {
+          clearTimeout(timer);
+          try {
+            signupTurnstileWidget = window.turnstile.render('#signupTurnstileWidget', {
+              sitekey: signupFoundationConfig.turnstileSiteKey, action: 'signup',
+              callback: token => { signupTurnstileToken = token; },
+              'expired-callback': () => { signupTurnstileToken = ''; },
+              'error-callback': () => { signupTurnstileToken = ''; document.getElementById('signupTurnstileStatus').textContent = 'تعذر التحقق؛ حاول مجددًا.'; },
+            });
+            document.getElementById('signupTurnstileStatus').textContent = '';
+            resolve();
+          } catch (error) { reject(error); }
+        };
+        if (window.turnstile) { ready(); return; }
+        window.vicksSignupTurnstileReady = ready;
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=vicksSignupTurnstileReady&render=explicit';
+        script.async = true; script.onerror = reject;
+        timer = setTimeout(() => reject(new Error('Turnstile unavailable')), 15000);
+        document.head.appendChild(script);
+      });
+      return signupTurnstileLoading;
+    }
+    function resetSignupTurnstile() {
+      signupTurnstileToken = '';
+      if (signupTurnstileWidget !== null && window.turnstile) window.turnstile.reset(signupTurnstileWidget);
+    }
+    async function refreshSignupFoundationAccount() {
+      const panel = document.getElementById('accountReferralPanel');
+      const accountId = state.authAccount?.id;
+      panel.hidden = true;
+      if (!accountId || !signupFoundationConfig?.foundationEnabled) return;
+      try {
+        const result = await vicksApiRequest('/api/account/referrals');
+        if (state.authAccount?.id !== accountId) return;
+        document.getElementById('accountReferralCode').value = result.code;
+        document.getElementById('accountReferralStats').textContent = `الدعوات: ${result.invitedCount} — المكافآت المؤكدة: ${result.earnedPoints} نقطة. ${result.rewardsEnabled ? '25 نقطة بعد تأكيد بريد المدعو، مرة واحدة.' : 'المكافآت متوقفة حاليًا.'}`;
+        document.getElementById('accountEmailStatus').textContent = result.emailVerified ? 'البريد الإلكتروني مؤكّد' : (result.emailSendingEnabled ? 'البريد غير مؤكّد؛ اطلب كودًا لتأكيده.' : 'البريد غير مؤكّد — إرسال الأكواد مؤجّل حتى اكتمال الربط.');
+        document.getElementById('accountEmailControls').hidden = result.emailVerified || !result.emailSendingEnabled;
+        panel.hidden = false;
+      } catch (error) { if (state.authAccount?.id === accountId) { panel.hidden = false; document.getElementById('accountEmailStatus').textContent = error.message; document.getElementById('accountEmailControls').hidden = true; document.getElementById('accountReferralCode').value = ''; document.getElementById('accountReferralStats').textContent = ''; } }
+    }
+    async function requestAccountEmailCode(button) {
+      button.disabled = true;
+      try {
+        const result = await vicksApiRequest('/api/auth/email/request', {});
+        document.getElementById('accountEmailStatus').textContent = result.alreadyVerified ? 'البريد مؤكّد بالفعل' : result.message;
+        if (result.alreadyVerified) await refreshSignupFoundationAccount();
+      } catch (error) { document.getElementById('accountEmailStatus').textContent = error.message; }
+      finally { button.disabled = false; }
+    }
+    async function verifyAccountEmailCode(button) {
+      button.disabled = true;
+      try {
+        const code = document.getElementById('accountEmailCode').value.trim();
+        const result = await vicksApiRequest('/api/auth/email/verify', { code });
+        document.getElementById('accountEmailCode').value = '';
+        document.getElementById('accountEmailStatus').textContent = result.message || 'البريد مؤكّد بالفعل';
+        await refreshSignupFoundationAccount();
+      } catch (error) { document.getElementById('accountEmailStatus').textContent = error.message; }
+      finally { button.disabled = false; }
+    }
+    async function copyAccountReferralCode() {
+      const code = document.getElementById('accountReferralCode').value;
+      if (!code) return;
+      try { await navigator.clipboard.writeText(code); showToast('تم نسخ كود دعوتك'); }
+      catch { showToast('يمكنك تحديد الكود ونسخه يدويًا'); }
+    }
+
     async function acceptServerAccount(account) {
       vicksHydrating = true;
       try {
@@ -12313,6 +12449,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         localStorage.setItem('vicks_merchant_state', JSON.stringify(appState));
         if (typeof renderAll === 'function') renderAll();
         if (typeof updateDashboardStats === 'function') updateDashboardStats();
+        refreshSignupFoundationAccount();
       } finally { vicksHydrating = false; }
     }
     async function initializeServerSession() {
@@ -12332,6 +12469,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
     window.VICKS_API_ADAPTER = VICKS_API_ADAPTER;
 
     /* Initial Boot */
+    loadSignupFoundationConfig().then(() => refreshSignupFoundationAccount()).catch(() => {});
     initAuthPortalBindings();
     renderAll();
     initializeServerSession().then(() => {

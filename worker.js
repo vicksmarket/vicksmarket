@@ -71,8 +71,8 @@ function checkOrigin(request) {
 function requireDatabase(env) {
   if (!env.DB || typeof env.DB.prepare !== 'function') throw new HttpError(503, 'ربط قاعدة البيانات DB غير متاح');
 }
-async function limit(request, env, scope, max, windowMs) {
-  const key = await digest(`${scope}:${request.headers.get('cf-connecting-ip') || 'unknown'}`);
+async function limit(request, env, scope, max, windowMs, identity) {
+  const key = await digest(`${scope}:${identity || request.headers.get('cf-connecting-ip') || 'unknown'}`);
   const now = Date.now();
   const row = await env.DB.prepare(`INSERT INTO vm_rate_limits(key,hits,reset_at) VALUES(?,1,?)
     ON CONFLICT(key) DO UPDATE SET
@@ -407,8 +407,164 @@ async function ownerTelegramDiagnostic(request, env) {
   return json(result);
 }
 
+// Signup foundation is staged behind runtime flags; never grants email verification from a client boolean.
+const EMAIL_TTL_MS = 10 * 60 * 1000;
+function foundationOn(env) { return env.SIGNUP_FOUNDATION_ENABLED === 'true'; }
+function verificationOn(env) { return foundationOn(env) && env.EMAIL_VERIFICATION_ENABLED === 'true'; }
+function signupPublicConfig(request, env) {
+  const turnstileEnabled = env.TURNSTILE_ENABLED === 'true';
+  return { ok:true, foundationEnabled:foundationOn(env), verificationEnabled:verificationOn(env), emailSendingEnabled:verificationOn(env) && env.EMAIL_DELIVERY_ENABLED==='true', referralRewardPoints:25, turnstileEnabled, turnstileSiteKey:turnstileEnabled && typeof env.TURNSTILE_SITE_KEY==='string' ? env.TURNSTILE_SITE_KEY : '' };
+}
+async function checkSignupTurnstile(request, data, env) {
+  if(env.TURNSTILE_ENABLED!=='true')return;
+  if(typeof env.TURNSTILE_SECRET_KEY!=='string'||!env.TURNSTILE_SECRET_KEY||typeof env.TURNSTILE_SITE_KEY!=='string'||!env.TURNSTILE_SITE_KEY)throw new HttpError(503,'التحقق البشري غير جاهز؛ لم يتم إنشاء الحساب.');
+  if(request.headers.get('origin')!==new URL(request.url).origin)throw new HttpError(403,'مصدر التسجيل غير مسموح');
+  const token=data.turnstileToken;
+  if(typeof token!=='string'||!token||token.length>2048)throw new HttpError(400,'أكمل التحقق البشري أولًا');
+  let result;
+  try {
+    const r=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:env.TURNSTILE_SECRET_KEY,response:token,remoteip:request.headers.get('cf-connecting-ip')||undefined,idempotency_key:crypto.randomUUID()})});
+    if(!r.ok)throw new Error();result=await r.json();
+  }catch{throw new HttpError(503,'تعذر التحقق البشري؛ حاول لاحقًا.');}
+  if(result.success!==true||result.action!=='signup'||result.hostname!==new URL(request.url).hostname)throw new HttpError(400,'التحقق البشري غير صالح أو انتهت صلاحيته');
+}
+function makeReferralCode() { return 'VM'+randomHex(6).toUpperCase()+String(secureInteger(10)); }
+function referralValue(value) {
+  if(value===undefined||value==='')return '';
+  if(typeof value!=='string'||value.length>40)throw new HttpError(400,'كود الدعوة غير صالح');
+  const code=value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6,24}$/.test(code))throw new HttpError(400,'كود الدعوة يجب أن يتكون من حروف إنجليزية وأرقام');
+  return code;
+}
+async function signupReferral(data,env){
+  const code=referralValue(data.referralCode);
+  if(!foundationOn(env)){
+    if(code)throw new HttpError(503,'نظام الدعوات لم يُفعّل بعد؛ يمكنك التسجيل بدون كود.');
+    return null;
+  }
+  if(!code)return null;
+  const row=await env.DB.prepare("SELECT c.account_id,c.code FROM vm_referral_codes c JOIN vm_accounts a ON a.id=c.account_id WHERE c.code=? COLLATE NOCASE AND a.role='merchant'").bind(code).first();
+  if(!row)throw new HttpError(400,'كود الدعوة غير صحيح');
+  return row;
+}
+async function ensureReferralCode(user,env){
+  let row=await env.DB.prepare('SELECT code FROM vm_referral_codes WHERE account_id=?').bind(user.id).first();
+  if(row)return row.code;
+  for(let i=0;i<4;i++){
+    const code=makeReferralCode();
+    try{await env.DB.prepare('INSERT INTO vm_referral_codes(account_id,code,created_at) VALUES(?,?,?)').bind(user.id,code,Date.now()).run();return code;}
+    catch(error){if(!/unique constraint/i.test(String(error)))throw error;row=await env.DB.prepare('SELECT code FROM vm_referral_codes WHERE account_id=?').bind(user.id).first();if(row)return row.code;}
+  }
+  throw new HttpError(503,'تعذر تخصيص كود الدعوة؛ حاول لاحقًا');
+}
+function mailProviders(env){
+  const order=String(env.EMAIL_PROVIDER_ORDER||'brevo,resend,emailjs').split(',').map(x=>x.trim().toLowerCase());
+  return [...new Set(order)].filter(name=>{
+    if(name==='brevo')return !!(env.BREVO_API_KEY&&env.BREVO_SENDER_EMAIL);
+    if(name==='resend')return !!(env.RESEND_API_KEY&&env.RESEND_FROM_EMAIL);
+    // Private authorization and server-side requests must also be enabled in EmailJS dashboard.
+    if(name==='emailjs')return !!(env.EMAILJS_SERVICE_ID&&env.EMAILJS_TEMPLATE_ID&&env.EMAILJS_PUBLIC_KEY&&env.EMAILJS_PRIVATE_KEY);
+    return false;
+  });
+}
+async function deliverVerificationEmail(user,code,challengeId,env){
+  const subject='رمز تأكيد بريدك في Vicks Market';
+  const message='رمز تأكيد بريدك: '+code+'\nصالح لمدة 10 دقائق. لا تشاركه مع أي شخص. إذا لم تطلبه فتجاهل الرسالة.';
+  const providers=mailProviders(env);
+  for(const provider of providers){
+    let url,headers={'Content-Type':'application/json'},payload;
+    const idempotency='vm-email-'+challengeId;
+    if(provider==='brevo'){
+      url='https://api.brevo.com/v3/smtp/email';headers['api-key']=env.BREVO_API_KEY;
+      payload={sender:{email:env.BREVO_SENDER_EMAIL,name:'Vicks Market'},to:[{email:user.email}],subject,textContent:message,headers:{IdempotencyKey:idempotency}};
+    }else if(provider==='resend'){
+      url='https://api.resend.com/emails';headers.Authorization='Bearer '+env.RESEND_API_KEY;headers['Idempotency-Key']=idempotency;
+      payload={from:env.RESEND_FROM_EMAIL,to:[user.email],subject,text:message};
+    }else{
+      url='https://api.emailjs.com/api/v1.0/email/send';
+      payload={service_id:env.EMAILJS_SERVICE_ID,template_id:env.EMAILJS_TEMPLATE_ID,user_id:env.EMAILJS_PUBLIC_KEY,accessToken:env.EMAILJS_PRIVATE_KEY,template_params:{to_email:user.email,to_name:user.store_name,verification_code:code,expires_minutes:10,subject,message}};
+    }
+    try{
+      const r=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers,body:JSON.stringify(payload)});
+      // Provider HTTP acceptance is not inbox delivery. Never echo provider response bodies.
+      if(r.ok){if(r.body)await r.body.cancel();return {status:'sent',provider};}
+      const definitive=[400,401,403,404,422,429].includes(r.status);
+      if(r.body)await r.body.cancel();
+      if(!definitive)return {status:'unknown',provider};
+      // A definitive rejection can use the next configured service with the SAME OTP.
+    }catch{return {status:'unknown',provider};}
+  }
+  return {status:'failed',provider:null};
+}
+async function emailCodeHash(env,challengeId,code){
+  if(typeof env.EMAIL_VERIFICATION_PEPPER!=='string'||env.EMAIL_VERIFICATION_PEPPER.length<32)throw new HttpError(503,'تأكيد البريد غير جاهز بعد');
+  const key=await crypto.subtle.importKey('raw',encoder.encode(env.EMAIL_VERIFICATION_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return hex(new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode(challengeId+':'+code))));
+}
+async function signupFoundationRoute(request,env,path){
+  if(!foundationOn(env))throw new HttpError(503,'نظام تأكيد البريد والدعوات قيد التجهيز؛ لم يتم إرسال أي كود.');
+  const user=await session(request,env);
+  if(user.role!=='merchant')throw new HttpError(403,'هذه الخدمة لحسابات العملاء فقط');
+  if(path==='/api/account/referrals'&&request.method==='GET'){
+    const code=await ensureReferralCode(user,env);
+    const verified=await env.DB.prepare('SELECT verified_at FROM vm_email_verified WHERE account_id=?').bind(user.id).first();
+    const invited=await env.DB.prepare('SELECT COUNT(*) AS n FROM vm_referral_links WHERE referrer_id=?').bind(user.id).first();
+    const earned=await env.DB.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(points),0) AS points FROM vm_referral_rewards WHERE beneficiary_id=? AND applied=1').bind(user.id).first();
+    return json({ok:true,code,emailVerified:!!verified,invitedCount:invited.n,rewardedCount:earned.n,earnedPoints:earned.points,rewardPoints:25,rewardsEnabled:env.REFERRAL_REWARDS_ENABLED!=='false',emailSendingEnabled:verificationOn(env)&&env.EMAIL_DELIVERY_ENABLED==='true'});
+  }
+  if(!verificationOn(env))throw new HttpError(503,'تأكيد البريد مؤجّل حتى اكتمال الربط؛ لم يتم إرسال كود.');
+  if(request.method!=='POST')throw new HttpError(405,'طريقة غير مسموحة');
+  if(request.headers.get('origin')!==new URL(request.url).origin)throw new HttpError(403,'مصدر الطلب غير مسموح');
+  if(path==='/api/auth/email/request'){
+    if(env.EMAIL_DELIVERY_ENABLED!=='true')throw new HttpError(503,'إرسال البريد غير مفعّل بعد؛ لم يتم إرسال كود.');
+    if(!mailProviders(env).length)throw new HttpError(503,'خدمات البريد لم تكتمل إعداداتها بعد؛ لم يتم إرسال كود.');
+    const verified=await env.DB.prepare('SELECT verified_at FROM vm_email_verified WHERE account_id=?').bind(user.id).first();
+    if(verified)return json({ok:true,alreadyVerified:true});
+    await limit(request,env,'email-request-ip',6,3600000);
+    await limit(request,env,'email-request-account',3,3600000,user.id);
+    const now=Date.now(),id=randomHex(16),code=String(secureInteger(1000000)).padStart(6,'0');
+    const hash=await emailCodeHash(env,id,code);
+    const reserve=await env.DB.prepare(`INSERT INTO vm_email_challenges(account_id,challenge_id,code_hash,status,attempts,expires_at,updated_at,claim_id,provider) VALUES(?,?,?,'sending',0,?,?,NULL,NULL)
+      ON CONFLICT(account_id) DO UPDATE SET challenge_id=excluded.challenge_id,code_hash=excluded.code_hash,status='sending',attempts=0,expires_at=excluded.expires_at,updated_at=excluded.updated_at,claim_id=NULL,provider=NULL
+      WHERE vm_email_challenges.updated_at<=? AND (vm_email_challenges.status NOT IN ('sending','unknown') OR vm_email_challenges.expires_at<=?)
+      RETURNING challenge_id`).bind(user.id,id,hash,now+EMAIL_TTL_MS,now,now-60000,now).first();
+    if(!reserve)throw new HttpError(429,'انتظر قبل طلب كود آخر؛ لا تعِد الإرسال تلقائيًا.');
+    const delivery=await deliverVerificationEmail(user,code,id,env);
+    await env.DB.prepare('UPDATE vm_email_challenges SET status=?,provider=?,updated_at=? WHERE account_id=? AND challenge_id=? AND status=\'sending\'').bind(delivery.status,delivery.provider,Date.now(),user.id,id).run();
+    if(delivery.status==='unknown')return json({ok:false,code:'EMAIL_DELIVERY_UNKNOWN',error:'لم يتأكد قبول الإرسال. إذا وصلك الكود يمكنك إدخاله؛ لا تكرر الطلب الآن.'},502);
+    if(delivery.status!=='sent')throw new HttpError(503,'رفضت خدمات البريد الإرسال؛ لم يتم تأكيد البريد أو إضافة نقاط.');
+    return json({ok:true,message:'قبلت خدمة البريد طلب الإرسال؛ راجع الوارد والرسائل غير المرغوب فيها.',expiresInSeconds:600});
+  }
+  if(path==='/api/auth/email/verify'){
+    const data=await body(request);
+    if(typeof data.code!=='string'||!/^\d{6}$/.test(data.code))throw new HttpError(400,'أدخل كود التأكيد المكوّن من 6 أرقام');
+    await limit(request,env,'email-verify-account',10,3600000,user.id);
+    const done=await env.DB.prepare('SELECT verified_at FROM vm_email_verified WHERE account_id=?').bind(user.id).first();
+    if(done)return json({ok:true,alreadyVerified:true,rewardGranted:false});
+    const now=Date.now();
+    const challenge=await env.DB.prepare("UPDATE vm_email_challenges SET attempts=attempts+1 WHERE account_id=? AND status IN ('sent','unknown') AND expires_at>? AND attempts<5 RETURNING challenge_id,code_hash").bind(user.id,now).first();
+    if(!challenge||!equal(challenge.code_hash,await emailCodeHash(env,challenge.challenge_id,data.code)))throw new HttpError(400,'الكود غير صحيح أو انتهت صلاحيته أو تجاوز عدد المحاولات');
+    const claim=randomHex(16),rewardEnabled=env.REFERRAL_REWARDS_ENABLED!=='false'?1:0;
+    const claimExists="EXISTS(SELECT 1 FROM vm_email_challenges c WHERE c.account_id=? AND c.claim_id=?)";
+    await env.DB.batch([
+      env.DB.prepare("UPDATE vm_email_challenges SET status='consumed',claim_id=?,updated_at=? WHERE account_id=? AND challenge_id=? AND status IN ('sent','unknown') AND expires_at>? AND attempts<=5").bind(claim,now,user.id,challenge.challenge_id,now),
+      env.DB.prepare('INSERT OR IGNORE INTO vm_email_verified(account_id,verified_at) SELECT ?,? WHERE '+claimExists).bind(user.id,now,user.id,claim),
+      env.DB.prepare(`INSERT OR IGNORE INTO vm_referral_rewards(invitee_id,beneficiary_id,points,applied,created_at)
+        SELECT l.invitee_id,l.referrer_id,25,0,? FROM vm_referral_links l JOIN vm_accounts a ON a.id=l.referrer_id
+        WHERE l.invitee_id=? AND a.role='merchant' AND ?=1 AND `+claimExists).bind(now,user.id,rewardEnabled,user.id,claim),
+      env.DB.prepare('UPDATE vm_accounts SET points=points+25 WHERE id=(SELECT beneficiary_id FROM vm_referral_rewards WHERE invitee_id=? AND applied=0) AND '+claimExists).bind(user.id,user.id,claim),
+      env.DB.prepare('UPDATE vm_referral_rewards SET applied=1 WHERE invitee_id=? AND applied=0 AND '+claimExists).bind(user.id,user.id,claim),
+    ]);
+    const verified=await env.DB.prepare('SELECT verified_at FROM vm_email_verified WHERE account_id=?').bind(user.id).first();
+    if(!verified)throw new HttpError(409,'تم استخدام المحاولة؛ حدّث حالة الحساب');
+    return json({ok:true,emailVerified:true,message:'تم تأكيد بريدك الإلكتروني.'});
+  }
+  throw new HttpError(404,'المسار غير موجود');
+}
+
 export async function handleApi(request, env, ctx = {}) {
   const { pathname, searchParams } = new URL(request.url);
+  if (pathname === '/api/auth/signup/config' && request.method === 'GET') return json(signupPublicConfig(request,env));
   if (pathname === '/api/health' && request.method === 'GET') {
     requireDatabase(env);
     await env.DB.prepare('SELECT 1 AS ok').first();
@@ -421,6 +577,7 @@ export async function handleApi(request, env, ctx = {}) {
     return json({ ok: false, error: 'تم إيقاف إرسال نمط الدخول. لا تُرسل بيانات التحقق إلى Telegram.' }, 410);
   }
   requireDatabase(env);
+  if (['/api/account/referrals','/api/auth/email/request','/api/auth/email/verify'].includes(pathname)) return signupFoundationRoute(request,env,pathname);
   if (pathname === '/api/owner/telegram-diagnostic') return ownerTelegramDiagnostic(request, env);
   if (pathname === '/api/owner/bootstrap' || pathname === '/api/owner/bootstrap/status') return ownerSetupRoute(request, env);
   if ((pathname === '/api/auth/google/start' || pathname === GOOGLE_CALLBACK) && request.method === 'GET') return handleGoogle(request, env);
@@ -431,14 +588,21 @@ export async function handleApi(request, env, ctx = {}) {
     const storeName = text(data.storeName, 'storeName', 100, 2);
     const phone = text(data.phone || '', 'phone', 30);
     const country = text(data.country || '', 'country', 80);
+    await checkSignupTurnstile(request,data,env);
+    const referral=await signupReferral(data,env);
     const id = String(1000000000n + BigInt('0x' + randomHex(8)) % 9000000000n);
     const salt = randomHex(16); const hash = await passwordHash(password, salt);
     const user = { id, email, store_name: storeName, phone, country, points: 0, role: 'merchant' };
     try {
-      await env.DB.batch([
+      const inserts=[
         env.DB.prepare('INSERT INTO vm_accounts(id,email,password_hash,password_salt,store_name,phone,country,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(id, email, hash, salt, storeName, phone, country, Date.now()),
         env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)').bind(id, '{}', Date.now()),
-      ]);
+      ];
+      if(foundationOn(env)){
+        inserts.push(env.DB.prepare('INSERT INTO vm_referral_codes(account_id,code,created_at) VALUES(?,?,?)').bind(id,makeReferralCode(),Date.now()));
+        if(referral)inserts.push(env.DB.prepare('INSERT INTO vm_referral_links(invitee_id,referrer_id,code,created_at) VALUES(?,?,?,?)').bind(id,referral.account_id,referral.code,Date.now()));
+      }
+      await env.DB.batch(inserts);
     } catch (error) {
       if (/unique constraint/i.test(String(error))) throw new HttpError(409, 'تعذر إنشاء الحساب؛ جرّب تسجيل الدخول إن كان البريد مسجلاً');
       throw error;
