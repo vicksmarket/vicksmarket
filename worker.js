@@ -368,28 +368,40 @@ async function ownerTelegramDiagnostic(request, env) {
   if(request.headers.get('origin')!==new URL(request.url).origin)return json({ok:false,code:'ORIGIN_REQUIRED'},403);
   const data=await body(request);
   if(!['check','send'].includes(data.action))return json({ok:false,code:'INVALID_ACTION'},400);
-  const fail=(code)=>json({ok:false,code},502);
+  const fail=(code,detail={})=>json({ok:false,code,...detail},502);
   if(typeof env.OWNER_TELEGRAM_BOT_TOKEN!=='string'||!/^\d+:[A-Za-z0-9_-]{20,}$/.test(env.OWNER_TELEGRAM_BOT_TOKEN))return fail('BOT_TOKEN_MISSING_OR_FORMAT');
   if(typeof env.OWNER_TELEGRAM_CHAT_ID!=='string'||!/^[1-9]\d{3,19}$/.test(env.OWNER_TELEGRAM_CHAT_ID))return fail('CHAT_ID_MISSING_OR_FORMAT');
   async function probe(method,payload){
+    const started=Date.now();
+    const detail={stage:method};
     try{
       const r=await fetch('https://api.telegram.org/bot'+env.OWNER_TELEGRAM_BOT_TOKEN+'/'+method,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-      if(r.status===401||r.status===404)return {error:'BOT_TOKEN_REJECTED'};
-      if(r.status===403)return {error:'TELEGRAM_FORBIDDEN_CHECK_BLOCK'};
-      if(r.status===429)return {error:'TELEGRAM_RATE_LIMITED'};
-      if(!r.ok)return {error:method==='getChat'?'CHAT_LOOKUP_REJECTED':'TELEGRAM_REQUEST_REJECTED'};
-      const value=await r.json();return value.ok===true?{value:value.result}:{error:'TELEGRAM_REQUEST_REJECTED'};
-    }catch{return {error:'NETWORK_OR_TIMEOUT_NO_DELIVERY_GUARANTEE'};}
+      detail.httpStatus=r.status;
+      if(r.status===401||r.status===404)return {error:'BOT_TOKEN_REJECTED',detail};
+      if(r.status===403)return {error:'TELEGRAM_FORBIDDEN_CHECK_BLOCK',detail};
+      if(r.status===429)return {error:'TELEGRAM_RATE_LIMITED',detail};
+      if(!r.ok)return {error:method==='getChat'?'CHAT_LOOKUP_REJECTED':'TELEGRAM_REQUEST_REJECTED',detail};
+      let value;
+      try{value=await r.json();}catch{return {error:'TELEGRAM_RESPONSE_NOT_JSON',detail};}
+      return value.ok===true?{value:value.result}:{error:'TELEGRAM_REQUEST_REJECTED',detail};
+    }catch(error){
+      // Never return exception text/URLs: tokens can be present in transport errors.
+      detail.errorType=['TimeoutError','AbortError','TypeError','SyntaxError'].includes(error?.name)?error.name:'OtherError';
+      const message=String(error?.message||'').toLowerCase();
+      detail.reason=/timed? ?out|timeout|aborted/.test(message)?'TIMEOUT_OR_ABORT':/dns|resolve|resolution/.test(message)?'DNS':/tls|ssl|certificate/.test(message)?'TLS':/redirect/.test(message)?'REDIRECT':/illegal invocation/.test(message)?'RUNTIME_INVOCATION':'UNCLASSIFIED';
+      detail.elapsedMs=Date.now()-started;
+      return {error:'NETWORK_OR_TIMEOUT_NO_DELIVERY_GUARANTEE',detail};
+    }
   }
-  const me=await probe('getMe',{});if(me.error)return fail(me.error);
+  const me=await probe('getMe',{});if(me.error)return fail(me.error,me.detail);
   if(me.value?.is_bot!==true)return fail('BOT_IDENTITY_INVALID');
-  const chat=await probe('getChat',{chat_id:env.OWNER_TELEGRAM_CHAT_ID});if(chat.error)return fail(chat.error);
+  const chat=await probe('getChat',{chat_id:env.OWNER_TELEGRAM_CHAT_ID});if(chat.error)return fail(chat.error,chat.detail);
   if(chat.value?.type!=='private'||String(chat.value.id)!==env.OWNER_TELEGRAM_CHAT_ID)return fail('PRIVATE_CHAT_MISMATCH');
   const result={ok:true,code:'CONNECTION_OK',botUsername:typeof me.value.username==='string'?me.value.username:null,bootstrapChanged:false,accountCreated:false};
   if(data.action==='send'){
     await limit(request,env,'owner-telegram-diagnostic-send',3,3600000);
     const sent=await probe('sendMessage',{chat_id:env.OWNER_TELEGRAM_CHAT_ID,text:'فحص اتصال Vicks Market فقط. لا تحتوي هذه الرسالة على بيانات دخول، ولم يتم إنشاء حساب مالك.',protect_content:true});
-    if(sent.error)return fail(sent.error);
+    if(sent.error)return fail(sent.error,sent.detail);
     result.code='TEST_MESSAGE_ACCEPTED';
   }
   return json(result);
