@@ -4358,7 +4358,9 @@
       { id: 'used', labelAr: 'مستعمل', labelEn: 'Used', icon: 'fa-recycle' },
     ];
 
-    const STORIES = [
+    // Demo catalog is disabled. Real published entries must keep using the existing renderers.
+    const SHOW_DEMO_CONTENT = false;
+    const STORIES = SHOW_DEMO_CONTENT ? [
       {
         id: 's-amazon',
         nameAr: 'أمازون إكسبريس',
@@ -4460,7 +4462,7 @@
           hasNew: num % 2 === 1,
         };
       }),
-    ];
+    ] : [];
 
     const STOREFRONTS = [
       {
@@ -4626,6 +4628,7 @@
     const PRODUCTS = [];
 
     (function buildRichPreviewProducts() {
+      if (!SHOW_DEMO_CONTENT) return;
       let templateCursor = 0;
 
       STOREFRONTS.forEach((mall, mallIdx) => {
@@ -5679,7 +5682,8 @@
 
       if (filtered.length === 0) {
         container.innerHTML = '';
-        emptyState.classList.remove('hidden');
+        // A genuinely empty catalog is blank, not a failed-search message.
+        emptyState.classList.toggle('hidden', PRODUCTS.length === 0);
         return;
       }
 
