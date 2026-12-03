@@ -1,4 +1,1 @@
-# Only the existing page is public. Its images are embedded and dependencies external.
-# Keep server code, SQL, owner bootstrap files, tests and configuration private.
-**
-!index.html
+
