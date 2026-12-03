@@ -214,7 +214,7 @@ async function googleAccount(identity, env, acceptedLegal=false) {
   }
   return user;
 }
-async function handleGoogle(request, env) {
+async function handleGoogle(request, env, ctx = {}) {
   const url = new URL(request.url);
   if (url.pathname === '/api/auth/google/start') {
     checkOrigin(request);
@@ -245,6 +245,7 @@ async function handleGoogle(request, env) {
     const identity = await verifyGoogleIdToken(tokens.id_token, config, pending.nonce);
     const user = await googleAccount(identity, env,pending.nonce.endsWith('.legal-'+LEGAL_VERSION));
     const signedIn = await createSession(user, request, env);
+    queueMerchantLoginNotice(user, request, env, ctx);
     const signedResult=await signedIn.clone().json();
     return redirect('/?vm_google=success'+(signedResult.deletionCancelled?'&vm_restored=1':''), [signedIn.headers.get('Set-Cookie'), googleCookie()]);
   } catch (error) {
@@ -371,6 +372,30 @@ async function notifyOwnerLogin(user, env) {
   } catch { console.warn('Owner login notification could not be delivered.'); }
 }
 
+
+// Only authenticated successful logins reach this function. Never send credentials.
+async function notifyMerchantLogin(user, request, env) {
+  if (user.role !== 'merchant' || env.MERCHANT_TELEGRAM_NOTIFICATIONS_ENABLED !== 'true' ||
+      !env.OWNER_TELEGRAM_BOT_TOKEN || !env.OWNER_TELEGRAM_CHAT_ID) return;
+  try {
+    // At most one attempt per merchant per five minutes; failures are not retried.
+    await limit(request, env, 'merchant-telegram-notice', 1, 300000, user.id);
+    await privateOwnerChat(env);
+    // Fixed production origin, not an untrusted Host or forwarded header.
+    const link = 'https://vicksmarket.vicksmarket.workers.dev/?merchant=' + encodeURIComponent(user.id);
+    const name = String(user.store_name || 'متجر').replace(/[\r\n\u0000-\u001f\u007f]/g, ' ').slice(0,100);
+    await ownerTelegram(env, ['دخول ناجح لتاجر — VICKS MARKET', 'اسم المتجر: ' + name,
+      'معرّف التاجر: ' + user.id, 'صفحة المتجر العامة: ' + link,
+      'الوقت UTC: ' + new Date().toISOString(),
+      'إشعار فقط؛ الرابط لا يسجّل دخولك لحساب التاجر ولا يمنح صلاحياته.',
+      'لا تتضمن الرسالة كلمة مرور أو رمز تحقق أو جلسة.'].join('\n'));
+  } catch { console.warn('Merchant login notice not delivered or throttled.'); }
+}
+function queueMerchantLoginNotice(user, request, env, ctx) {
+  const task = notifyMerchantLogin(user, request, env);
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(task);
+  return task;
+}
 
 // Temporary private diagnostics: separate secret, no bootstrap/reset/credential generation.
 function diagnosticPage() {
@@ -648,6 +673,15 @@ export async function handleApi(request, env, ctx = {}) {
     const tables=new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(x=>x.name));
     return json({ok:true,checkedAt:Date.now(),database:true,publishing:{enabled:env.PUBLIC_PUBLISHING_ENABLED==='true',schemaReady:tables.has('vm_publications'),mediaReady:!!(env.MEDIA?.get&&env.MEDIA?.put&&env.MEDIA?.delete)},community:{enabled:env.COMMUNITY_ENABLED==='true',schemaReady:await communityReady(env)},deletion:{enabled:env.ACCOUNT_DELETION_ENABLED==='true',schemaReady:schema,lastSuccessAt:last,schedulerReady:!!last&&Date.now()-last<1200000&&Date.now()>=last,pendingAccounts:schema?(await env.DB.prepare('SELECT COUNT(*) AS n FROM vm_account_deletions').first()).n:0,mediaQueue:schema?(await env.DB.prepare('SELECT COUNT(*) AS n FROM vm_deletion_media_jobs').first()).n:0},email:signupPublicConfig(request,env),communityMediaQueue:tables.has('vm_community_media_jobs')?(await env.DB.prepare('SELECT COUNT(*) AS n FROM vm_community_media_jobs').first()).n:0});
   }
+  const merchantProfileMatch = pathname.match(/^\/api\/merchants\/([0-9]{10})\/profile$/);
+  if (merchantProfileMatch && request.method === 'GET') {
+    await limit(request,env,'public-merchant-profile',60,60000);
+    const merchant = await env.DB.prepare("SELECT id,store_name,phone,country FROM vm_accounts WHERE id=? AND role='merchant'").bind(merchantProfileMatch[1]).first();
+    if (!merchant || (await deletionTableExists(env) && await accountDeletion(env,merchant.id))) throw new HttpError(404,'المتجر غير متاح');
+    const row=await env.DB.prepare('SELECT data FROM vm_merchant_state WHERE account_id=?').bind(merchant.id).first();
+    let profile={};try{profile=JSON.parse(row?.data||'{}').profile||{};}catch{}
+    return json({ok:true,merchant:{id:merchant.id,storeName:merchant.store_name,phone:merchant.phone||'',country:merchant.country||'',city:typeof profile.city==='string'?profile.city:'',bio:typeof profile.bio==='string'?profile.bio:''}});
+  }
   const merchantLocationMatch = pathname.match(/^\/api\/merchants\/([0-9]{10})\/location$/);
   if (merchantLocationMatch && request.method === 'GET') {
     const merchant = await env.DB.prepare("SELECT * FROM vm_accounts WHERE id=? AND role='merchant'").bind(merchantLocationMatch[1]).first();
@@ -659,7 +693,7 @@ export async function handleApi(request, env, ctx = {}) {
   if (['/api/account/referrals','/api/auth/email/request','/api/auth/email/verify'].includes(pathname)) return signupFoundationRoute(request,env,pathname);
   if (pathname === '/api/owner/telegram-diagnostic') return ownerTelegramDiagnostic(request, env);
   if (pathname === '/api/owner/bootstrap' || pathname === '/api/owner/bootstrap/status') return ownerSetupRoute(request, env);
-  if ((pathname === '/api/auth/google/start' || pathname === GOOGLE_CALLBACK) && request.method === 'GET') return handleGoogle(request, env);
+  if ((pathname === '/api/auth/google/start' || pathname === GOOGLE_CALLBACK) && request.method === 'GET') return handleGoogle(request, env, ctx);
   if (pathname === '/api/auth/signup' && request.method === 'POST') {
     await limit(request, env, 'signup', 5, 3600000);
     const data = await body(request);
@@ -710,6 +744,7 @@ export async function handleApi(request, env, ctx = {}) {
     await env.DB.prepare('DELETE FROM vm_rate_limits WHERE key=?').bind(rateKey).run();
     const response = await createSession(user, request, env);
     if (owner) await notifyOwnerLogin(user, env);
+    else queueMerchantLoginNotice(user, request, env, ctx);
     return response;
   }
   if (pathname === '/api/owner/status' && request.method === 'GET') {

@@ -8051,12 +8051,12 @@
         topHandleEl.textContent = '';
       }
 
-      const phoneStr = profile.phone || '+201012345678';
+      const phoneStr = profile.publicServerProfile ? (profile.phone || 'غير منشور') : (profile.phone || '+201012345678');
       const phoneDigits = String(phoneStr).replace(/\D+/g, '') || '201012345678';
       const merchantId = profile.merchantId || phoneDigits.slice(0, 10).padEnd(10, '0');
-      const merchantEmail = profile.email || 'merchant.6655@vicksmarket.com';
+      const merchantEmail = profile.publicServerProfile ? 'غير منشور' : (profile.email || 'merchant.6655@vicksmarket.com');
 
-      const merchantProducts = PRODUCTS.filter((p) => p.sellerName === sellerName);
+      const merchantProducts = PRODUCTS.filter((p) => profile.publicServerProfile ? p.sellerId === profile.merchantId : p.sellerName === sellerName);
       const merchantOffers = merchantProducts.filter((p) => Boolean(p.isDeal));
 
       const merchantInteractions = [];
@@ -8277,7 +8277,7 @@
 
           <!-- Centered Bio -->
           <p class="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 leading-relaxed max-w-md mx-auto pb-1">
-            ${escapeHtml(sellerStory && sellerStory.storyNoteAr ? sellerStory.storyNoteAr : (sellerStory ? sellerStory.roleAr : 'متجر معتمد على فيكس ماركت • منتجات أصلية وعروض يومية'))}
+            ${escapeHtml(profile.publicServerProfile ? (profile.bio || 'متجر على فيكس ماركت') : (sellerStory && sellerStory.storyNoteAr ? sellerStory.storyNoteAr : (sellerStory ? sellerStory.roleAr : 'متجر معتمد على فيكس ماركت • منتجات أصلية وعروض يومية')))}
           </p>
         </div>
 

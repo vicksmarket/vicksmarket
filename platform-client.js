@@ -76,3 +76,17 @@
     const platformPriorTab=switchTab;switchTab=function(tab){platformPriorTab(tab);if(tab==='complaints')merchantCommunityLoad();};
 
     /* platform:update:end */
+
+    /* Merchant link in owner login notifications; public profile, never impersonation. */
+    async function platformOpenMerchantLink(){
+      const u=new URL(location.href),id=u.searchParams.get('merchant');
+      if(!id||u.searchParams.has('legal')||u.searchParams.has('deletionRules'))return;
+      if(!/^[0-9]{10}$/.test(id)){showToast('رابط المتجر غير صالح.');return;}
+      try{
+        const r=await vicksApiRequest('/api/merchants/'+id+'/profile'),p=r.merchant;
+        const target=ensureSellerProfile(p.storeName);
+        Object.assign(target,{publicServerProfile:true,merchantId:p.id,phone:p.phone,email:'',city:p.city,country:p.country,bio:p.bio,avatar:DEFAULT_IMG,verified:false,badgeTier:'none'});
+        openMerchantProfilePage(p.storeName);
+      }catch(e){showToast(e.message||'تعذر فتح المتجر.');}
+    }
+    window.addEventListener('load',()=>{platformOpenMerchantLink();},{once:true});
