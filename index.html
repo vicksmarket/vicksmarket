@@ -2713,132 +2713,9 @@
         </section>
     </main>
 
-    <!-- ==================== نافذة إضافة / تعديل منتج (Product Modal) ==================== -->
-    <div id="productModal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 rounded-[24px] w-full max-w-md p-6 shadow-2xl border border-gray-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
-                <h3 id="productModalTitle" class="font-black text-base text-gray-900 dark:text-white">إضافة منتج جديد</h3>
-                <button onclick="mp_closeModal('productModal')" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <form onsubmit="saveProductForm(event)" class="mt-4 space-y-3.5 text-xs">
-                <input type="hidden" id="editProductId">
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">اسم المنتج</label>
-                    <input type="text" id="prodTitle" required placeholder="مثال: ساعة أبل واتش سيريس 9" class="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold focus:outline-none focus:border-vicks-orange">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">السعر (ج.م)</label>
-                        <input type="number" id="prodPrice" required placeholder="16900" class="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold focus:outline-none focus:border-vicks-orange">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">التقييم (1 - 5)</label>
-                        <select id="prodRating" class="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold focus:outline-none focus:border-vicks-orange">
-                            <option value="5">⭐⭐⭐⭐⭐ (5)</option>
-                            <option value="4">⭐⭐⭐⭐ (4)</option>
-                            <option value="3">⭐⭐⭐ (3)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">الفئة</label>
-                        <select id="prodCategory" class="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold focus:outline-none focus:border-vicks-orange">
-                            <option value="إلكترونيات">إلكترونيات</option>
-                            <option value="ملابس وأزياء">ملابس وأزياء</option>
-                            <option value="عطور وتجميل">عطور وتجميل</option>
-                            <option value="منزل ومطبخ">منزل ومطبخ</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">الرف المستهدف</label>
-                        <select id="prodShelf" onchange="updateSelectedMallCostDisplay()" class="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold focus:outline-none focus:border-vicks-orange">
-                            <option value="DAILY DEALS">DAILY DEALS • رف العروض</option>
-                            <option value="MALL OF EGYPT">MALL OF EGYPT</option>
-                            <option value="VICSMARKET">VICSMARKET</option>
-                        </select>
-                    </div>
-                </div>
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">رابط صورة المنتج أو رفع صورة</label>
-                    <div class="flex gap-2">
-                        <input type="url" id="prodImageUrl" placeholder="https://..." class="flex-1 px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-semibold focus:outline-none focus:border-vicks-orange" dir="ltr">
-                        <label class="px-3.5 py-2.5 rounded-2xl bg-orange-50 dark:bg-orange-500/15 text-vicks-orange font-bold cursor-pointer flex items-center gap-1 shrink-0">
-                            <i class="fa-solid fa-upload"></i>
-                            <span>ملف</span>
-                            <input type="file" accept="image/*" onchange="handleProductImageFile(event)" class="hidden">
-                        </label>
-                    </div>
-                </div>
-                <label class="flex items-center justify-between p-3 rounded-2xl bg-orange-50/70 dark:bg-orange-500/10 border border-orange-200/60 dark:border-orange-500/20 cursor-pointer">
-                    <span class="font-extrabold text-gray-800 dark:text-gray-200">تفعيل شارة (عرض 🔥) على المنتج</span>
-                    <input type="checkbox" id="prodIsOffer" checked class="w-5 h-5 accent-vicks-orange rounded">
-                </label>
-                <div id="productPublishExtras" class="space-y-2.5 p-3 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-bold text-gray-700 dark:text-gray-300">تكلفة النشر في الرف المختار</span>
-                        <span id="selectedMallCostBadge" class="px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-500/15 text-vicks-orange font-black text-[11px]">نشر مجاني</span>
-                    </div>
-                    <div>
-                        <label for="prodDiscount" class="block font-bold text-[11px] text-gray-600 dark:text-gray-400 mb-1">نسبة الخصم % (اختياري)</label>
-                        <input type="number" id="prodDiscount" min="1" max="99" step="1" placeholder="مثال: 15" class="w-full px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 font-bold focus:outline-none focus:border-vicks-orange">
-                    </div>
-                </div>
-                <div class="pt-2 flex gap-2">
-                    <button type="submit" class="flex-1 py-3 rounded-full bg-vicks-orange text-white font-extrabold hover:bg-vicks-orangeHover transition">نشر وحفظ المنتج</button>
-                    <button type="button" onclick="mp_closeModal('productModal')" class="px-5 py-3 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 font-bold">إلغاء</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ==================== نافذة نشر ستوري جديد (Publish Story Modal) ==================== -->
-    <div id="storyModal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 rounded-[24px] w-full max-w-md p-6 shadow-2xl border border-gray-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
-                <h3 class="font-black text-base text-gray-900 dark:text-white flex items-center gap-2">
-                    <i class="fa-solid fa-circle-play text-vicks-orange"></i>
-                    <span>نشر ستوري جديد (24 ساعة)</span>
-                </h3>
-                <button onclick="mp_closeModal('storyModal')" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <form onsubmit="publishNewStory(event)" class="mt-4 space-y-3.5 text-xs">
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">عنوان الستوري (يظهر أسفل الحلقة)</label>
-                    <input type="text" id="storyLabel" required placeholder="مثال: خصم 30% اليوم 🔥" class="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold focus:outline-none focus:border-vicks-orange">
-                </div>
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">النص الترويجي داخل الستوري</label>
-                    <textarea id="storyCaption" rows="2" required placeholder="اكتب عرضك السريع أو تفاصيل الوصول الجديد..." class="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-semibold focus:outline-none focus:border-vicks-orange"></textarea>
-                </div>
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">ربط بمنتج من المتجر (اختياري)</label>
-                    <select id="storyLinkedProduct" onchange="autoFillStoryFromProduct()" class="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold focus:outline-none focus:border-vicks-orange">
-                        <option value="">-- بدون ربط بمنتج محدد --</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">صورة الستوري (رابط أو رفع صورة)</label>
-                    <div class="flex gap-2">
-                        <input type="url" id="storyImageUrl" placeholder="https://..." class="flex-1 px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-semibold focus:outline-none focus:border-vicks-orange" dir="ltr">
-                        <label class="px-3.5 py-2.5 rounded-2xl bg-orange-50 dark:bg-orange-500/15 text-vicks-orange font-bold cursor-pointer flex items-center gap-1 shrink-0">
-                            <i class="fa-solid fa-image"></i>
-                            <span>صورة</span>
-                            <input type="file" accept="image/*" onchange="handleStoryImageFile(event)" class="hidden">
-                        </label>
-                    </div>
-                </div>
-                <div class="pt-2 flex gap-2">
-                    <button type="submit" class="flex-1 py-3 rounded-full bg-vicks-orange text-white font-extrabold hover:bg-vicks-orangeHover transition shadow-md">نشر الستوري الآن</button>
-                    <button type="button" onclick="mp_closeModal('storyModal')" class="px-5 py-3 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 font-bold">إلغاء</button>
-                </div>
-            </form>
-        </div>
-    </div>
+    <!-- public-publishing:composers:start -->
+    <section id="publishingPage" hidden style="display:none;position:fixed;inset:0;z-index:70;overflow-y:auto;overscroll-behavior:contain" class="bg-gray-50 dark:bg-slate-950 text-slate-900 dark:text-white" aria-label="صفحة نشر التاجر"></section>
+    <!-- public-publishing:composers:end -->
 
     <!-- ==================== عارض الستوري بملء الشاشة (Full-screen Story Viewer) ==================== -->
     <div id="storyViewerModal" class="fixed inset-0 bg-black/95 z-50 hidden flex-col items-center justify-center p-4">
@@ -3784,14 +3661,14 @@
 
     function ensureSellerProfile(sellerName, overrides = {}) {
       const nameKey = String(sellerName || 'متجر فيكس ماركت').trim() || 'متجر فيكس ماركت';
-      if (!SELLER_PROFILES[nameKey]) {
+      if (!Object.prototype.hasOwnProperty.call(SELLER_PROFILES, nameKey)) {
         const created = createDefaultMerchantAccount(nameKey, overrides);
-        SELLER_PROFILES[nameKey] = {
+        Object.defineProperty(SELLER_PROFILES, nameKey, { value: {
           avatar: created.avatar,
           verified: false,
           badgeTier: 'none',
           phone: created.phone,
-        };
+        }, writable: true, enumerable: true, configurable: true });
       }
       return SELLER_PROFILES[nameKey];
     }
@@ -4999,7 +4876,7 @@
       if (!container) return;
 
       container.innerHTML = STORIES.map((story) => {
-        const displayName = state.lang === 'ar' ? DEFAULT_STORY_NAME_AR : DEFAULT_STORY_NAME_EN;
+        const displayName = story.isPublished ? escapeHtml(story.title) : (state.lang === 'ar' ? DEFAULT_STORY_NAME_AR : DEFAULT_STORY_NAME_EN);
         const isSelectedSeller = state.activeSellerFilter === story.sellerKey;
         const ringClass = story.hasNew ? 'story-ring' : 'story-ring-muted';
         const activeOutline = isSelectedSeller ? 'ring-2 ring-orange-500 ring-offset-2 dark:ring-offset-slate-900' : '';
@@ -5333,7 +5210,7 @@
                 title="فتح بروفايل ${escapeAttr(product.sellerName)}"
               >
                 <span class="block text-[10px] sm:text-[11px] font-extrabold text-slate-700 dark:text-slate-200 group-hover:text-orange-500 truncate">
-                  ${product.sellerName}
+                  ${escapeHtml(product.sellerName)}
                 </span>
               </button>
             </div>
@@ -10219,7 +10096,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
                         <div class="story-ring w-16 h-16 group-hover:scale-105 transition">
                             <img src="${st.image}" onerror="this.onerror=null;this.src=DEFAULT_IMG" class="w-full h-full object-cover story-ring-inner">
                         </div>
-                        <span class="text-[11px] font-bold text-gray-800 dark:text-gray-200 max-w-[72px] truncate">${st.label || DEFAULT_STORY_NAME_AR}</span>
+                        <span class="text-[11px] font-bold text-gray-800 dark:text-gray-200 max-w-[72px] truncate">${escapeHtml(st.label || DEFAULT_STORY_NAME_AR)}</span>
                     </div>
                 `;
             });
@@ -10228,13 +10105,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         }
 
         function mp_openStoryModal() {
-            const select = document.getElementById('storyLinkedProduct');
-            select.innerHTML = `<option value="">-- بدون ربط بمنتج محدد --</option>` +
-                appState.products.map(p => `<option value="${p.id}">${p.title} (${Number(p.price).toLocaleString()} ج.م)</option>`).join('');
-            document.getElementById('storyLabel').value = '';
-            document.getElementById('storyCaption').value = '';
-            document.getElementById('storyImageUrl').value = '';
-            mp_openModal('storyModal');
+            return pubOpen('story');
         }
 
         function autoFillStoryFromProduct() {
@@ -10251,78 +10122,19 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         }
 
         function handleStoryImageFile(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = e => {
-                document.getElementById('storyImageUrl').value = e.target.result;
-                mp_showToast('تم تحميل صورة الستوري');
-            };
-            reader.readAsDataURL(file);
+            return pubChooseFiles(event);
         }
 
         function publishNewStory(e) {
-            e.preventDefault();
-            const label = document.getElementById('storyLabel').value.trim();
-            const caption = document.getElementById('storyCaption').value.trim();
-            const productId = document.getElementById('storyLinkedProduct').value;
-            const image = document.getElementById('storyImageUrl').value.trim() || 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA2MDAgNjAwJz48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9J2cnIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBvZmZzZXQ9JzAnIHN0b3AtY29sb3I9J2hzbCgzNTUsOTAlLDkzJSknLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9J2hzbCgyNSw4NSUsODIlKScvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSc2MDAnIGhlaWdodD0nNjAwJyBmaWxsPSd1cmwoI2cpJy8+PGNpcmNsZSBjeD0nMzAwJyBjeT0nMzAwJyByPSc5MCcgZmlsbD0nI2ZmZicgZmlsbC1vcGFjaXR5PScuNTUnLz48L3N2Zz4=';
-
-            appState.stories.unshift({
-                id: 'st-' + Date.now(),
-                label,
-                caption,
-                productId,
-                image,
-                views: 1,
-                timeLeft: '24 ساعة'
-            });
-            saveState();
-            mp_renderStories();
-            mp_closeModal('storyModal');
-            mp_showToast('تم نشر الستوري بنجاح وسيظهر في المتجر لمدة 24 ساعة!');
+            return pubSubmit(e);
         }
 
         function deleteStory(id) {
-            appState.stories = appState.stories.filter(s => s.id !== id);
-            saveState();
-            mp_renderStories();
-            mp_showToast('تم حذف الستوري');
+            return pubDelete(id);
         }
 
         function viewStory(id) {
-            const st = appState.stories.find(s => s.id === id);
-            if (!st) return;
-            st.views += 1;
-            saveState();
-
-            document.getElementById('viewerMerchantAvatar').src = appState.profile.avatar;
-            document.getElementById('viewerMerchantName').textContent = appState.profile.storeName;
-            document.getElementById('viewerStoryImage').src = st.image;
-            document.getElementById('viewerStoryLabel').textContent = st.label;
-            document.getElementById('viewerStoryCaption').textContent = st.caption;
-
-            const linkedBox = document.getElementById('viewerLinkedProductBox');
-            const prod = appState.products.find(p => p.id === st.productId);
-            if (prod) {
-                linkedBox.classList.remove('hidden');
-                document.getElementById('viewerLinkedProductTitle').textContent = prod.title;
-                document.getElementById('viewerLinkedProductPrice').textContent = `${Number(prod.price).toLocaleString('ar-EG')} ج.م`;
-            } else {
-                linkedBox.classList.add('hidden');
-            }
-
-            const bar = document.getElementById('storyViewerProgress');
-            bar.classList.remove('animate-story-bar');
-            void bar.offsetWidth;
-            bar.classList.add('animate-story-bar');
-
-            const viewer = document.getElementById('storyViewerModal');
-            viewer.classList.remove('hidden');
-            viewer.classList.add('flex');
-
-            clearTimeout(storyViewerTimer);
-            storyViewerTimer = setTimeout(closeStoryViewer, 5000);
+            return openStoryPage(id);
         }
 
         function closeStoryViewer() {
@@ -10363,10 +10175,10 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
                 <div class="bg-white dark:bg-slate-900 rounded-[20px] p-2.5 shadow-vicks border border-gray-100 dark:border-slate-800 flex flex-col justify-between">
                     <div>
                         <div class="relative h-28 sm:h-32 rounded-2xl overflow-hidden bg-gray-50 dark:bg-slate-800">
-                            <img src="${item.image}" onerror="this.onerror=null;this.src=DEFAULT_IMG" alt="${item.title}" class="w-full h-full object-cover">
+                            <img src="${item.image}" onerror="this.onerror=null;this.src=DEFAULT_IMG" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover">
                             ${showOfferBadge ? `<span class="absolute top-1.5 left-1.5 bg-vicks-orange text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-xs">${discountText}</span>` : ''}
                         </div>
-                        <h3 class="mt-2 text-xs font-extrabold text-gray-900 dark:text-white line-clamp-2 leading-snug">${item.title}</h3>
+                        <h3 class="mt-2 text-xs font-extrabold text-gray-900 dark:text-white line-clamp-2 leading-snug">${escapeHtml(item.title)}</h3>
                     </div>
 
                     <div class="mt-2.5 pt-2 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between gap-1">
@@ -10592,134 +10404,23 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         }
 
         function mp_openProductModal(productId = null) {
-            const titleEl = document.getElementById('productModalTitle');
-            const editIdInput = document.getElementById('editProductId');
-            const prodTitle = document.getElementById('prodTitle');
-            const prodPrice = document.getElementById('prodPrice');
-            const prodRating = document.getElementById('prodRating');
-            const prodCategory = document.getElementById('prodCategory');
-            const prodShelf = document.getElementById('prodShelf');
-            const prodImageUrl = document.getElementById('prodImageUrl');
-            const prodIsOffer = document.getElementById('prodIsOffer');
-
-            if (productId) {
-                const prod = appState.products.find(p => p.id === productId);
-                if (!prod) return;
-                if (titleEl) titleEl.textContent = 'تعديل المنتج';
-                if (editIdInput) editIdInput.value = prod.id;
-                if (prodTitle) prodTitle.value = prod.title || '';
-                if (prodPrice) prodPrice.value = prod.price || 1;
-                if (prodRating) prodRating.value = String(prod.rating || 5);
-                if (prodCategory) prodCategory.value = prod.category || 'إلكترونيات';
-                if (prodShelf) prodShelf.value = prod.shelf || 'VICSMARKET';
-                if (prodImageUrl) prodImageUrl.value = prod.image || '';
-                if (prodIsOffer) prodIsOffer.checked = Boolean(prod.isOffer);
-            } else {
-                if (titleEl) titleEl.textContent = 'إضافة منتج جديد';
-                if (editIdInput) editIdInput.value = '';
-                if (prodTitle) prodTitle.value = '';
-                if (prodPrice) prodPrice.value = '';
-                if (prodRating) prodRating.value = '5';
-                if (prodCategory) prodCategory.value = 'إلكترونيات';
-                if (prodShelf) prodShelf.value = 'VICSMARKET';
-                if (prodImageUrl) prodImageUrl.value = '';
-                if (prodIsOffer) prodIsOffer.checked = false;
-            }
-            const extras = document.getElementById('productPublishExtras');
-            if (extras) extras.classList.toggle('hidden', Boolean(productId));
-            const disc = document.getElementById('prodDiscount');
-            if (disc) disc.value = '';
-            updateSelectedMallCostDisplay();
-            mp_openModal('productModal');
+            return pubOpen('product', productId);
         }
 
         function handleProductImageFile(event) {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = e => {
-                const input = document.getElementById('prodImageUrl');
-                if (input) input.value = e.target.result;
-                mp_showToast('تم تحميل صورة المنتج');
-            };
-            reader.readAsDataURL(file);
+            return pubChooseFiles(event);
         }
 
         async function saveProductForm(e) {
-            e.preventDefault();
-            const editId = document.getElementById('editProductId')?.value || '';
-            const title = (document.getElementById('prodTitle')?.value || '').trim();
-            const price = Math.max(1, Number(document.getElementById('prodPrice')?.value) || 1);
-            const rating = Number(document.getElementById('prodRating')?.value) || 5;
-            const category = document.getElementById('prodCategory')?.value || 'إلكترونيات';
-            const shelf = document.getElementById('prodShelf')?.value || 'VICSMARKET';
-            const image = (document.getElementById('prodImageUrl')?.value || '').trim() || DEFAULT_IMG;
-            const isOffer = Boolean(document.getElementById('prodIsOffer')?.checked);
-            const rawPct = Number(document.getElementById('prodDiscount')?.value) || 0;
-            const discountPercent = rawPct > 0 && rawPct < 100 ? Math.floor(rawPct) : 0;
-            if (!title) return;
-
-            if (editId) {
-                if (VICKS_SERVER_MODE()) {
-                    const res = await vicksSecureAction('update_product', { id: editId, title, price, rating, category, shelf, image, isOffer });
-                    if (!res.ok) { mp_showToast(res.error || 'تعذر تحديث المنتج', 'error'); return; }
-                }
-                const existing = appState.products.find(p => p.id === editId);
-                if (existing) Object.assign(existing, { title, price, rating, category, shelf, image, isOffer });
-                mp_showToast('تم تحديث بيانات المنتج');
-            } else {
-                let product;
-                const cost = getShelfPublishCost(shelf);
-                if (VICKS_SERVER_MODE()) {
-                    // الخادم يحسب السعر النهائي والخصم ويخصم النقاط ويتحقق من الصلاحية
-                    const res = await vicksSecureAction('publish_product', { title, price, rating, category, shelf, image, isOffer, discountPercent });
-                    if (!res.ok || !res.product) { mp_showToast(res.error || 'تعذر نشر المنتج', 'error'); return; }
-                    product = res.product;
-                } else {
-                    // وضع تجريبي محلي فقط — لا يُعتمد عليه في الإنتاج
-                    const current = Number(appState.profile?.points) || 0;
-                    if (current < cost) {
-                        mp_showToast(`رصيد النقاط غير كافٍ (${current} متاحة والمطلوب ${cost} للنشر في ${shelf})`, 'error');
-                        return;
-                    }
-                    appState.profile.points = current - cost;
-                    const finalPrice = discountPercent > 0 ? Math.max(1, Math.round(price * (1 - discountPercent / 100))) : price;
-                    product = {
-                        id: 'p-' + Date.now(), title, price: finalPrice, originalPrice: price, discountPercent,
-                        rating, category, shelf, image, isOffer: isOffer || discountPercent > 0, likes: 0, comments: 0
-                    };
-                }
-                appState.products.unshift(product);
-                const mall = PUBLISH_MALLS.find(m => m.name === shelf);
-                if (mall) {
-                    publishedMallPosts.unshift({
-                        id: 'post-' + Date.now(), mallId: mall.id, mallName: mall.name, pointsSpent: cost,
-                        usedFreeQuota: false, description: title, price: product.price, originalPrice: price,
-                        discountPercent, images: [image], createdAt: new Date().toISOString()
-                    });
-                    localStorage.setItem('vicks_mall_posts', JSON.stringify(publishedMallPosts));
-                }
-                mp_showToast(cost > 0 ? `تم نشر المنتج في ${shelf} وخصم ${cost} نقطة` : 'تمت إضافة المنتج بنجاح');
-            }
-            saveState();
-            renderProducts();
-            mp_closeModal('productModal');
+            return pubSubmit(e);
         }
 
         function toggleProductOfferStatus(productId) {
-            const prod = appState.products.find(p => p.id === productId);
-            if (!prod) return;
-            prod.isOffer = !prod.isOffer;
-            saveState();
-            renderProducts();
-            mp_showToast(prod.isOffer ? 'تم تفعيل الخصم على المنتج' : 'تم إلغاء الخصم عن المنتج');
+            return pubOpen('product', productId);
         }
 
         function deleteProductItem(productId) {
-            appState.products = appState.products.filter(p => p.id !== productId);
-            saveState();
-            renderProducts();
-            mp_showToast('تم حذف المنتج');
+            return pubDelete(productId);
         }
 
         function setOverviewProductMode(mode) {
@@ -12278,6 +11979,158 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
     }
     window.VICKS_API_CONFIG = VICKS_API_CONFIG;
     window.VICKS_API_ADAPTER = VICKS_API_ADAPTER;
+
+    /* Real publishing: full-page composers; local previews are NEVER public posts. */
+    const pubState = { config:null, kind:null, editing:null, media:[], music:null, urls:[], busy:false, attempt:null, requestId:null, cursor:null, storiesCursor:null, mine:[] };
+    const pubInputClass='w-full min-w-0 px-4 py-3 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:border-orange-500';
+    const pubButtonClass='px-4 py-3 rounded-2xl bg-orange-500 text-white text-sm font-black disabled:opacity-50';
+    const pubMoney = n => Number(n).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج.م';
+    const pubKey = () => crypto.randomUUID().replaceAll('-','');
+    function pubNode(id){return document.getElementById(id);}
+    function pubSetStatus(message,error=false){const el=pubNode('pubStatus');if(el){el.textContent=message;el.style.color=error?'#dc2626':'#64748b';}}
+    function pubField(id,label,type='text',attrs=''){return `<label class="block space-y-2"><span class="text-xs font-extrabold text-slate-700 dark:text-slate-300">${label}</span><input id="${id}" type="${type}" class="${pubInputClass}" ${attrs} oninput="pubUpdatePreview()"></label>`;}
+    function pubSelect(id,label,options){return `<label class="block space-y-2"><span class="text-xs font-extrabold text-slate-700 dark:text-slate-300">${label}</span><select id="${id}" class="${pubInputClass}" onchange="pubUpdatePreview()">${options}</select></label>`;}
+    function pubCard(title,body){return `<section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl p-4 sm:p-6 space-y-4"><h2 class="font-black text-base text-slate-900 dark:text-white">${title}</h2>${body}</section>`;}
+    function pubRevoke(){for(const u of pubState.urls)URL.revokeObjectURL(u);pubState.urls=[];}
+    function pubStopPreview(){for(const id of ['pubPreviewVideo','pubPreviewAudio']){const m=pubNode(id);if(m)m.pause();}}
+    function pubClose(fromBack=false){if(pubState.attempt&&!pubState.busy){pubSetStatus('أعد تأكيد محاولة النشر أولًا حتى نعرف نتيجتها ولا نكرر الطلب بمفتاح جديد.',true);return;}if(pubState.busy){pubSetStatus('انتظر انتهاء الطلب قبل إغلاق الصفحة.',true);return;}pubStopPreview();pubRevoke();const page=pubNode('publishingPage');page.hidden=true;page.style.display='none';pubState.kind=null;pubState.attempt=null;document.body.style.overflow='';if(!fromBack&&history.state?.vmComposer)history.back();}
+    window.addEventListener('popstate',()=>{if(pubState.kind)pubClose(true);});
+    window.addEventListener('beforeunload',event=>{if(pubState.busy||pubState.attempt){event.preventDefault();event.returnValue='';}});
+    async function pubConfig(){pubState.config=await vicksApiRequest('/api/publishing/config');return pubState.config;}
+    async function pubOpen(kind,id=null){
+      if(pubState.busy||pubState.attempt){pubSetStatus('أكمل تأكيد محاولة النشر الحالية أولًا.',true);return;}
+      if(!state.authAccount){openAuthPortalPage('signin');return;}
+      pubRevoke();pubState.kind=kind;pubState.editing=null;pubState.media=[];pubState.music=null;pubState.attempt=null;pubState.requestId=pubKey();
+      const page=pubNode('publishingPage');page.hidden=false;page.style.display='block';page.scrollTop=0;document.body.style.overflow='hidden';
+      page.innerHTML='<div class="p-8 text-center">جارٍ تجهيز صفحة النشر…</div>';history.pushState({vmComposer:kind},'',location.href);
+      const accountId=state.authAccount.id;
+      try{
+        const c=await pubConfig();if(state.authAccount?.id!==accountId||pubState.kind!==kind)return;
+        if(c.enabled)await pubRefreshMine();
+        const existing=id?pubState.mine.find(x=>x.id===id):null;if(id&&!existing)throw new Error('هذا المنشور غير موجود على الخادم؛ لا يمكن تعديل نسخة محلية باعتبارها منشورة.');
+        pubState.editing=existing;
+        if(existing)pubState.media=(kind==='product'?existing.imageIds:[existing.mediaId]).map((mediaId,i)=>({id:mediaId,url:kind==='product'?existing.images[i]:existing.mediaUrl,kind:kind==='product'?'image':existing.mediaKind}));
+        if(existing?.musicId)pubState.music={id:existing.musicId,url:existing.musicUrl,kind:'audio',name:'الموسيقى الحالية'};
+        pubRenderComposer();
+      }catch(error){page.innerHTML=`<div class="max-w-xl mx-auto p-6 space-y-4"><button class="${pubButtonClass}" onclick="pubClose()">رجوع</button><p role="alert">${escapeHtml(error.message)}</p></div>`;}
+    }
+    function pubRenderComposer(){
+      const product=pubState.kind==='product',c=pubState.config,e=pubState.editing;
+      const options=(arr,fn)=>arr.map(fn).join('');
+      const textBody=pubField('pubTitle',product?'اسم المنتج':'عنوان الستوري','text','required minlength="2" maxlength="140"')+`<label class="block space-y-2"><span class="text-xs font-extrabold">${product?'وصف المنتج وتفاصيله':'اكتب نص الستوري'}</span><textarea id="pubCaption" rows="4" maxlength="3000" class="${pubInputClass}" oninput="pubUpdatePreview()" placeholder="${product?'المواصفات والمميزات وما الذي يحصل عليه العميل…':'اكتب رسالتك… أضف إيموجي ✨'}"></textarea></label>`;
+      const upload=`<label class="block border-2 border-dashed border-orange-200 dark:border-orange-500/30 rounded-3xl p-5 text-center cursor-pointer bg-orange-50/50 dark:bg-orange-500/5"><i class="fa-solid ${product?'fa-images':'fa-photo-film'} text-2xl text-orange-500"></i><span class="block font-black text-sm mt-2">${product?'اختيار صور من الموبايل':'اختيار صورة أو فيديو من الموبايل'}</span><span class="block text-xs text-slate-500 mt-2">${product?'من صورة إلى 5 صور • JPEG / PNG / WebP / GIF':'صورة حتى 8 ميجابايت أو فيديو MP4 / WebM حتى 40 ميجابايت'}</span><input id="pubFiles" type="file" ${product?'multiple':''} accept="${product?'image/jpeg,image/png,image/webp,image/gif':'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm'}" class="hidden" onchange="pubChooseFiles(event)"></label><div id="pubMediaList" class="space-y-2"></div>`;
+      const discount=`<label class="flex items-center justify-between gap-3 p-3 bg-orange-50 dark:bg-orange-500/10 rounded-2xl"><span class="text-sm font-bold">إضافة خصم <span class="text-xs text-slate-500">(اختياري)</span></span><input id="pubDiscountEnabled" type="checkbox" class="w-5 h-5 accent-orange-500" onchange="pubUpdatePreview()"></label><div id="pubDiscountWrap" hidden>${pubField('pubDiscount','نسبة الخصم %','number','min="1" max="99" step="1" placeholder="15"')}</div>`;
+      let details='';
+      if(product){
+        details=pubCard('٢. السعر ومكان النشر',`<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${pubField('pubPrice','السعر قبل الخصم (ج.م)','number','required min="0.01" max="100000000" step="0.01"')}${pubSelect('pubMall','المول أو الرف',options(c.malls,m=>`<option value="${m.id}">${escapeHtml(m.name)}${m.cost?' • '+m.cost+' نقطة':' • مجاني'}</option>`))}</div>${discount}<p id="pubCost" class="text-sm font-black text-orange-600"></p><p class="text-xs text-slate-500">التكلفة يحسبها الخادم. تعديل نفس الرف مجاني؛ النقل لرف آخر يحتسب تكلفة الرف الجديد. لا خصم عند فشل النشر.</p>`)+pubCard('٣. المواصفات والخامات',`<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${pubSelect('pubCategory','الفئة',options(c.categories,x=>`<option>${escapeHtml(x)}</option>`))}${pubSelect('pubCondition','الحالة','<option value="new">جديد</option><option value="used">مستعمل</option>')}${pubField('pubBrand','الماركة (اختياري)','text','maxlength="80"')}${pubField('pubMaterial','الخامة / المكونات (اختياري)','text','maxlength="250"')}${pubField('pubColor','الألوان المتاحة (اختياري)','text','maxlength="100"')}${pubField('pubSize','المقاسات / الأبعاد (اختياري)','text','maxlength="100"')}${pubField('pubStock','الكمية المتاحة','number','min="0" max="1000000" step="1"')}${pubField('pubSku','كود المنتج SKU (اختياري)','text','maxlength="80"')}</div>${pubField('pubDelivery','الشحن والتوصيل / الاستلام (اختياري)','text','maxlength="500"')}<p class="text-xs text-slate-500">⭐ يبدأ المنتج بدون تقييم. النجوم يضيفها العملاء المسجلون فقط، ولا يمكن للتاجر تقييم منتجه.</p>`);
+      }else{
+        const emojis=['🔥','✨','😍','🎉','🛍️','❤️','✅','📍','🎁','💥','⭐','🤍'];
+        details=pubCard('٢. الكتابة والإيموجي',`<div class="flex flex-wrap gap-2" aria-label="اختيار إيموجي">${emojis.map(x=>`<button type="button" class="p-2 text-xl rounded-xl bg-gray-50 dark:bg-slate-800" onclick="pubEmoji('${x}')" aria-label="إضافة ${x}">${x}</button>`).join('')}</div><div class="grid grid-cols-1 sm:grid-cols-3 gap-3">${pubSelect('pubTextColor','لون الكتابة','<option value="white">أبيض</option><option value="yellow">أصفر</option><option value="pink">وردي</option><option value="black">أسود</option>')}${pubSelect('pubTextPosition','موضع النص','<option value="bottom">أسفل</option><option value="center">منتصف</option><option value="top">أعلى</option>')}${pubSelect('pubTextSize','حجم النص','<option value="medium">متوسط</option><option value="small">صغير</option><option value="large">كبير</option>')}</div>`)+pubCard('٣. موسيقى من جهازك (اختياري)',`<label class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-orange-50 dark:bg-orange-500/10 text-orange-600 font-black cursor-pointer"><i class="fa-solid fa-music"></i>اختيار ملف موسيقى<input id="pubMusicFile" type="file" class="hidden" accept=".mp3,.m4a,.aac,.wav,.ogg,audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,audio/webm" onchange="pubChooseMusic(event)"></label><div id="pubMusicInfo" class="text-xs text-slate-500"></div><button type="button" onclick="pubRemoveMusic()" class="text-xs text-red-500">إزالة الموسيقى</button>${pubField('pubMusicStart','بداية المقطع بالثواني','number','min="0" max="600" step="1" value="0"')}<label class="flex gap-2 text-xs leading-6"><input type="checkbox" id="pubMusicRights" class="accent-orange-500">أملك حق استخدام هذا الملف الصوتي أو ترخيصه.</label><p class="text-xs text-slate-500">الصوت ملف منفصل يُشغّل مع الستوري؛ لا نعيد ترميز الفيديو ولا نوفّر مكتبة أغاني واتساب. قد يحتاج الزائر ضغطة لتشغيل الصوت.</p>`)+pubCard('٤. خيارات إضافية',pubSelect('pubLinked','ربط بمنتج من متجرك (اختياري)','<option value="">بدون منتج</option>'+pubState.mine.filter(x=>x.kind==='product').map(x=>`<option value="${x.id}">${escapeHtml(x.title)}</option>`).join(''))+discount+'<p class="text-xs text-slate-500">الستوري يظهر للزوار لمدة 24 ساعة من وقت النشر على الخادم.</p>');
+      }
+      pubNode('publishingPage').innerHTML=`<header class="sticky top-0 z-20 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700"><div class="max-w-6xl mx-auto flex items-center justify-between px-4 py-4 gap-3"><button type="button" onclick="pubClose()" class="w-10 h-10 rounded-full bg-gray-100 dark:bg-slate-800" aria-label="رجوع للوحة التحكم"><i class="fa-solid fa-arrow-right"></i></button><div class="flex-1"><p class="text-xs text-orange-500 font-black">استوديو التاجر</p><h1 class="text-lg font-black">${e?'تعديل':product?'نشر منتج':'نشر ستوري'}${e?' المنشور':''}</h1></div><span class="text-xs text-slate-500">${product?'منتج عام':'24 ساعة'}</span></div></header><main class="max-w-6xl mx-auto p-3 sm:p-6"><div class="rounded-2xl bg-orange-50 dark:bg-orange-500/10 p-4 mb-5 text-xs leading-6 text-orange-700 dark:text-orange-300">${c.enabled&&c.mediaReady?'النشر متصل بالخادم. المعاينة ليست منشورًا حتى نجاح زر النشر.':'صفحة النشر جاهزة، لكن النشر العام أو تخزين الملفات غير مفعّل. يمكنك التجهيز والمعاينة؛ لن نعلن نشرًا وهميًا.'}</div><form id="pubForm" onsubmit="pubSubmit(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-5"><fieldset id="pubFields" class="lg:col-span-2 space-y-5 min-w-0">${pubCard('١. '+(product?'صور وبيانات المنتج':'محتوى الستوري'),upload+textBody)}${details}</fieldset><aside class="space-y-4 min-w-0"><div class="lg:sticky lg:top-24 space-y-4"><h2 class="font-black text-sm">معاينة قبل النشر</h2><div id="pubPreview" class="rounded-3xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"></div><button type="button" onclick="pubPreviewPlay()" class="w-full rounded-2xl p-3 bg-slate-200 dark:bg-slate-800 font-bold text-xs">${product?'تحديث المعاينة':'تشغيل معاينة الصورة / الفيديو والموسيقى'}</button><p class="text-xs text-slate-500 leading-6">هذه معاينة خاصة على جهازك؛ لا تظهر للزوار إلا بعد نجاح النشر.</p></div></aside><footer class="lg:col-span-3 sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 sm:p-4 flex flex-wrap gap-3 items-center shadow-xl"><p id="pubStatus" role="status" aria-live="polite" class="flex-1 basis-full sm:basis-auto text-xs leading-6">${c.enabled&&c.mediaReady?'جاهز للنشر بعد استكمال البيانات.':'يلزم تفعيل ربط النشر والتخزين أولًا.'}</p><button id="pubSubmit" type="submit" class="${pubButtonClass}" ${!c.enabled||!c.mediaReady?'disabled':''}>${e?'حفظ التعديلات':product?'نشر المنتج للزوار':'نشر الستوري للزوار'}</button><button type="button" onclick="pubClose()" class="px-4 py-3 rounded-2xl text-sm font-bold bg-gray-100 dark:bg-slate-800">رجوع</button></footer></form></main>`;
+      const set=(id,value)=>{if(pubNode(id))pubNode(id).value=value??'';};set('pubTitle',e?.title);set('pubCaption',e?.caption);
+      if(product){set('pubPrice',e?.originalPrice);set('pubMall',e?.mallId||'nameless-shelf-1');set('pubCategory',e?.category||c.categories[0]);set('pubCondition',e?.condition||'new');set('pubStock',e?.stock??1);for(const x of ['brand','material','color','size','sku','delivery'])set('pub'+x[0].toUpperCase()+x.slice(1),e?.[x]);}
+      else {set('pubTextColor',e?.textColor||'white');set('pubTextPosition',e?.textPosition||'bottom');set('pubTextSize',e?.textSize||'medium');set('pubMusicStart',e?.musicStart||0);set('pubLinked',e?.productId||'');pubNode('pubMusicRights').checked=!!e?.musicRightsConfirmed;}
+      pubNode('pubDiscountEnabled').checked=!!e?.discountPercent;set('pubDiscount',e?.discountPercent||'');pubRenderMedia();pubUpdatePreview();
+    }
+    function pubUrl(file){const u=URL.createObjectURL(file);pubState.urls.push(u);return u;}
+    function pubMime(file){const raw=file.type.toLowerCase();return ({'audio/x-m4a':'audio/mp4','audio/x-wav':'audio/wav','audio/wave':'audio/wav','image/jpg':'image/jpeg'})[raw]||raw||({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',mp4:'video/mp4',mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',aac:'audio/aac',ogg:'audio/ogg',webm:'video/webm'})[file.name.split('.').pop().toLowerCase()]||'';}
+    function pubChooseFiles(event){
+      const files=Array.from(event.target.files||[]),product=pubState.kind==='product';if(!files.length)return;
+      if(product&&files.length+pubState.media.length>5){pubSetStatus('الحد الأقصى 5 صور. احذف صورة أولًا لإضافة أخرى.',true);event.target.value='';return;}
+      const added=[];for(const file of files){const type=pubMime(file),kind=type.startsWith('image/')?'image':type.startsWith('video/')?'video':'';const allowed=product?kind==='image':['image','video'].includes(kind);if(!allowed||file.size>pubState.config.limits[kind]){pubSetStatus('نوع أو حجم أحد الملفات غير مدعوم.',true);event.target.value='';return;}added.push({file,kind,url:pubUrl(file),name:file.name});}
+      pubStopPreview();pubState.media=product?[...pubState.media,...added]:added;pubRenderMedia();pubUpdatePreview();event.target.value='';
+    }
+    function pubRemoveFile(index){if(pubState.busy)return;pubStopPreview();pubState.media.splice(index,1);pubRenderMedia();pubUpdatePreview();}
+    function pubChooseMusic(event){const f=event.target.files?.[0];if(!f)return;if(!pubMime(f).startsWith('audio/')||f.size>pubState.config.limits.audio){pubSetStatus('اختر ملفًا صوتيًا مدعومًا حتى 12 ميجابايت.',true);return;}pubStopPreview();pubState.music={file:f,url:pubUrl(f),kind:'audio',name:f.name};pubRenderMedia();pubUpdatePreview();}
+    function pubRemoveMusic(){pubStopPreview();pubState.music=null;pubRenderMedia();pubUpdatePreview();}
+    function pubRenderMedia(){const list=pubNode('pubMediaList');if(list)list.innerHTML=pubState.media.map((m,i)=>`<div class="flex items-center gap-3 p-2 rounded-2xl bg-gray-50 dark:bg-slate-800"><i class="fa-solid ${m.kind==='video'?'fa-video':'fa-image'} text-orange-500"></i><span class="flex-1 min-w-0 truncate text-xs">${escapeHtml(m.name||'ملف محفوظ '+(i+1))}</span><button type="button" onclick="pubRemoveFile(${i})" class="text-red-500 p-2" aria-label="حذف الملف ${i+1}">✕</button></div>`).join('');if(pubNode('pubMusicInfo'))pubNode('pubMusicInfo').textContent=pubState.music?.name||'بدون موسيقى';
+      const box=pubNode('pubPreview'),m=pubState.media[0];if(!box)return;
+      if(pubState.kind==='product')box.innerHTML=`${m?`<img src="${escapeHtml(m.url)}" alt="معاينة صورة المنتج" style="width:100%;aspect-ratio:1;object-fit:cover">`:'<div class="p-10 text-center text-slate-400">أضف صور المنتج</div>'}<div class="p-4 space-y-2"><h3 id="pubPreviewTitle" class="font-black"></h3><p id="pubPreviewPrice" class="text-orange-500 font-black"></p><p class="text-xs text-slate-400">☆☆☆☆☆ — لا تقييمات بعد</p><p id="pubPreviewCaption" class="text-xs whitespace-pre-wrap"></p></div>`;
+      else box.innerHTML=`<div style="position:relative;aspect-ratio:9/16;background:#111827;overflow:hidden">${m?(m.kind==='video'?`<video id="pubPreviewVideo" src="${escapeHtml(m.url)}" controls muted playsinline style="width:100%;height:100%;object-fit:contain"></video>`:`<img src="${escapeHtml(m.url)}" alt="معاينة الستوري" style="width:100%;height:100%;object-fit:contain">`):'<div class="p-8 text-center text-white/50">أضف صورة أو فيديو للمعاينة</div>'}<p id="pubPreviewCaption" style="position:absolute;left:16px;right:16px;white-space:pre-wrap;text-align:center;pointer-events:none;text-shadow:0 2px 8px #000"></p></div>${pubState.music?`<audio id="pubPreviewAudio" src="${escapeHtml(pubState.music.url)}" controls style="width:100%"></audio>`:''}`;
+      const v=pubNode('pubPreviewVideo'),a=pubNode('pubPreviewAudio');if(v&&a){v.onplay=()=>{a.currentTime=Math.max(0,Number(pubNode('pubMusicStart').value)||0)+v.currentTime;a.play().catch(()=>pubSetStatus('اضغط تشغيل في مشغل الموسيقى للسماح بالصوت.'));};v.onpause=()=>a.pause();v.onseeked=()=>{a.currentTime=(Number(pubNode('pubMusicStart').value)||0)+v.currentTime;};}
+    }
+    function pubUpdatePreview(){
+      const val=id=>pubNode(id)?.value||'',discount=!!pubNode('pubDiscountEnabled')?.checked;pubNode('pubDiscountWrap').hidden=!discount;pubNode('pubDiscountWrap').style.display=discount?'block':'none';pubNode('pubDiscount').disabled=!discount;
+      const caption=pubNode('pubPreviewCaption');if(caption)caption.textContent=val('pubCaption');
+      if(pubState.kind==='product'){const title=pubNode('pubPreviewTitle');if(title)title.textContent=val('pubTitle')||'اسم المنتج';const price=Number(val('pubPrice')),pct=discount?Number(val('pubDiscount')):0;if(pubNode('pubPreviewPrice'))pubNode('pubPreviewPrice').textContent=Number.isFinite(price)&&price>0?pubMoney(price*(1-(pct||0)/100)):'';const m=pubState.config.malls.find(x=>x.id===val('pubMall')),cost=pubState.editing?.mallId===m?.id?0:m?.cost||0;pubNode('pubCost').textContent=cost?'تكلفة النشر: '+cost+' نقطة':'النشر في هذا الرف مجاني';}
+      else if(caption){caption.style.color={white:'#fff',yellow:'#fde047',pink:'#f9a8d4',black:'#111827'}[val('pubTextColor')]||'#fff';caption.style.fontSize={small:'16px',medium:'23px',large:'31px'}[val('pubTextSize')]||'23px';const pos=val('pubTextPosition');caption.style.top=pos==='top'?'20px':pos==='center'?'50%':'auto';caption.style.bottom=pos==='bottom'?'24px':'auto';caption.style.transform=pos==='center'?'translateY(-50%)':'';}
+    }
+    function pubEmoji(emoji){const el=pubNode('pubCaption');el.focus();el.setRangeText(emoji,el.selectionStart,el.selectionEnd,'end');pubUpdatePreview();}
+    function pubPreviewPlay(){if(pubState.kind==='product'){pubUpdatePreview();return;}const v=pubNode('pubPreviewVideo'),a=pubNode('pubPreviewAudio');if(a){a.currentTime=Math.max(0,Number(pubNode('pubMusicStart').value)||0);a.play().catch(()=>pubSetStatus('استخدم زر التشغيل في مشغّل الصوت.'));}if(v){v.currentTime=0;v.play().catch(()=>pubSetStatus('اضغط زر تشغيل الفيديو.'));}}
+    async function pubUpload(media){if(media.id)return media.id;pubSetStatus('جارٍ رفع '+(media.kind==='audio'?'الموسيقى':media.kind==='video'?'الفيديو':'الصورة')+'… لا تغلق الصفحة.');const r=await fetch('/api/publishing/upload',{method:'POST',credentials:'same-origin',headers:{'Content-Type':pubMime(media.file),'X-Media-Kind':media.kind},body:media.file});let result;try{result=await r.json();}catch{throw new Error('تعذر تأكيد رفع الملف؛ راجع الاتصال.');}if(!r.ok||!result.ok)throw new Error(result.error||'فشل رفع الملف');media.id=result.media.id;return media.id;}
+    async function pubSubmit(event){
+      event.preventDefault();if(pubState.busy)return;if(!state.authAccount)return;const accountId=state.authAccount.id;
+      const val=id=>pubNode(id)?.value?.trim()||'',product=pubState.kind==='product';
+      if(!pubState.media.length){pubSetStatus('أضف '+(product?'صورة واحدة على الأقل.':'صورة أو فيديو للستوري.'),true);return;}
+      if(pubState.music&&!pubNode('pubMusicRights')?.checked){pubSetStatus('أكد حق استخدام الموسيقى أولًا.',true);return;}
+      pubState.busy=true;pubNode('pubSubmit').disabled=true;pubNode('pubFields').disabled=true;
+      try{
+        let payload=pubState.attempt;
+        if(!payload){payload={requestId:pubState.requestId,kind:pubState.kind,title:val('pubTitle'),caption:val('pubCaption'),discountPercent:pubNode('pubDiscountEnabled').checked?Number(val('pubDiscount')):0};
+          if(product){payload.imageIds=[];for(const m of pubState.media)payload.imageIds.push(await pubUpload(m));Object.assign(payload,{price:Number(val('pubPrice')),mallId:val('pubMall'),category:val('pubCategory'),condition:val('pubCondition'),stock:Number(val('pubStock'))});for(const f of ['brand','material','color','size','sku','delivery'])payload[f]=val('pub'+f[0].toUpperCase()+f.slice(1));}
+          else{payload.mediaId=await pubUpload(pubState.media[0]);Object.assign(payload,{textColor:val('pubTextColor'),textPosition:val('pubTextPosition'),textSize:val('pubTextSize'),productId:val('pubLinked'),musicStart:Number(val('pubMusicStart'))||0});if(pubState.music)Object.assign(payload,{musicId:await pubUpload(pubState.music),musicRightsConfirmed:true});}
+          if(pubState.editing)payload.revision=pubState.editing.revision;pubState.attempt=payload;
+        }
+        pubSetStatus('جارٍ تأكيد الحفظ والنشر على الخادم…');const result=await vicksApiRequest('/api/merchant/publications'+(pubState.editing?'/'+pubState.editing.id:''),payload);
+        if(state.authAccount?.id!==accountId)throw new Error('تغيّر الحساب؛ لم نعرض بيانات نشر الحساب السابق.');
+        pubState.attempt=null;pubState.busy=false;pubClose();showToast('تم النشر على الخادم'+(result.cost?' وخصم '+result.cost+' نقطة.':'.'));
+        try{const session=await vicksApiRequest('/api/auth/session');await acceptServerAccount(session.account);await pubLoadPublic(true);}catch{showToast('تم النشر؛ أعد فتح اللوحة لتحديث القائمة والرصيد.');}
+      }catch(error){const uncertain=pubState.attempt&&(!error.status||error.status>=500);if(!uncertain)pubState.attempt=null;pubSetStatus(error.message+(uncertain?' — أعد المحاولة بنفس الطلب؛ لن يتكرر خصم النقاط.':''),true);pubNode('pubFields').disabled=!!uncertain;pubNode('pubSubmit').textContent=uncertain?'إعادة تأكيد نفس محاولة النشر':'إعادة المحاولة';}
+      finally{pubState.busy=false;if(pubNode('pubSubmit'))pubNode('pubSubmit').disabled=false;}
+    }
+    async function pubCleanup(ids){await Promise.all([...new Set(ids)].map(id=>vicksApiRequest('/api/publishing/media/'+id+'/delete',{}).catch(()=>{})));}
+    function pubDashboardItem(p){return {...p,server:true,image:p.images?.[0]||p.mediaUrl||DEFAULT_IMG,label:p.title,productId:p.productId||'',views:0,timeLeft:'24 ساعة',shelf:pubState.config?.malls.find(m=>m.id===p.mallId)?.name||p.mallId,isOffer:p.discountPercent>0};}
+    async function pubRefreshMine(){if(!state.authAccount||!pubState.config?.enabled)return;const accountId=state.authAccount.id,result=await vicksApiRequest('/api/merchant/publications');if(state.authAccount?.id!==accountId)return;pubState.mine=result.items;appState.products=result.items.filter(x=>x.kind==='product').map(pubDashboardItem);appState.stories=result.items.filter(x=>x.kind==='story').map(pubDashboardItem);updateDashboardStats();renderProducts();mp_renderStories();}
+    async function pubDelete(id){const prior=pubState.mine.find(p=>p.id===id);if(!confirm('حذف المنشور من الموقع لكل الزوار؟ لا تُسترد تكلفة النشر.'))return;try{await vicksApiRequest('/api/merchant/publications/'+id+'/delete',{});if(prior)await pubCleanup([...(prior.imageIds||[]),prior.mediaId,prior.musicId].filter(Boolean));await Promise.all([pubRefreshMine(),pubLoadPublic(true)]);showToast('تم حذف المنشور من الخادم.');}catch(e){showToast(e.message);}}
+    function pubPublicProduct(p){const category={'إلكترونيات':'electronics','ملابس وأزياء':'fashion','عطور وتجميل':'beauty','منزل ومطبخ':'home','السوبر ماركت':'grocery'}[p.category]||'other';return {...p,isPublished:true,category,titleAr:p.title,titleEn:p.title,descriptionAr:p.caption,descriptionEn:p.caption,image:p.images[0],priceFormatted:pubMoney(p.price),priceEn:Number(p.price).toLocaleString('en')+' EGP',isDeal:p.discountPercent>0||p.mallId==='deals-shelf',sellerAvatar:DEFAULT_IMG};}
+    async function pubLoadPublic(reset=true){
+      try{if(!pubState.config)await pubConfig();if(!pubState.config.enabled)return;const requests=[];for(const kind of ['product','story']){const cursor=kind==='product'?pubState.cursor:pubState.storiesCursor;if(reset||cursor)requests.push(vicksApiRequest('/api/catalog?kind='+kind+(reset?'':'&cursor='+encodeURIComponent(cursor))));else requests.push(Promise.resolve(null));}
+        const [products,stories]=await Promise.all(requests);if(products){const list=products.items.map(pubPublicProduct);if(reset)PRODUCTS.splice(0,PRODUCTS.length,...list);else PRODUCTS.push(...list.filter(p=>!PRODUCTS.some(x=>x.id===p.id)));pubState.cursor=products.nextCursor;}
+        if(stories){const list=stories.items.map(s=>({...s,isPublished:true,sellerKey:s.sellerName,nameAr:s.sellerName,nameEn:s.sellerName,label:s.title,storyNoteAr:s.caption,avatar:s.mediaKind==='image'?s.mediaUrl:DEFAULT_IMG,hasNew:true}));if(reset)STORIES.splice(0,STORIES.length,...list);else STORIES.push(...list.filter(s=>!STORIES.some(x=>x.id===s.id)));pubState.storiesCursor=stories.nextCursor;}
+        for(const p of [...PRODUCTS,...STORIES])if(p.isPublished)Object.assign(ensureSellerProfile(p.sellerName),{merchantId:p.sellerId,phone:p.sellerPhone,city:p.city,country:p.country});
+        state.siteStarted=true;renderAll();let more=pubNode('pubLoadMore');if(!more){more=document.createElement('button');more.id='pubLoadMore';more.type='button';more.className='block mx-auto my-5 px-5 py-3 rounded-full bg-orange-50 text-orange-600 font-black text-xs';more.onclick=()=>pubLoadPublic(false);document.querySelector('#stories-container')?.parentElement?.appendChild(more);}more.textContent='تحميل المزيد من المنشورات';more.hidden=!pubState.cursor&&!pubState.storiesCursor;more.style.display=more.hidden?'none':'block';
+      }catch(e){console.warn('تعذر تحديث المنشورات العامة؛ لا توجد بيانات تجريبية بديلة.');}
+    }
+    async function pubRate(id,stars){if(!state.authAccount){showToast('سجّل الدخول لتقييم المنتج.');openAuthPortalPage('signin');return;}try{const r=await vicksApiRequest('/api/products/'+id+'/rating',{stars});state.userRatingsMap[id]=r.myRating;const p=PRODUCTS.find(x=>x.id===id);if(p)Object.assign(p,{rating:r.item.rating,ratingCount:r.item.ratingCount});renderStorefronts();if(!pubNode('modal-backdrop').classList.contains('hidden'))openProductModal(id);showToast('تم حفظ تقييمك على الخادم.');}catch(e){showToast(e.message);}}
+    function openPublishedMerchant(productId){const p=PRODUCTS.find(x=>x.id===productId);if(p)openMerchantProfilePage(p.sellerName);}
+    function pubProductDetails(p){
+      const specs=[['الماركة',p.brand],['الخامة / المكونات',p.material],['الألوان',p.color],['المقاسات',p.size],['كود المنتج',p.sku],['الكمية',String(p.stock)],['الحالة',p.condition==='used'?'مستعمل':'جديد'],['الشحن والاستلام',p.delivery],['المدينة',p.city]];
+      openModal('تفاصيل المنتج',`<div class="space-y-4"><div class="flex gap-2 overflow-x-auto">${p.images.map(u=>`<img src="${escapeHtml(u)}" alt="${escapeHtml(p.titleAr)}" class="w-64 h-64 object-contain rounded-2xl shrink-0">`).join('')}</div><h2 class="text-lg font-black">${escapeHtml(p.titleAr)}</h2><p class="text-orange-500 font-black">${escapeHtml(p.priceFormatted)} ${p.discountPercent?`<del class="text-xs text-slate-400">${escapeHtml(pubMoney(p.originalPrice))}</del> <span class="text-xs">خصم ${p.discountPercent}%</span>`:''}</p><button class="text-sm font-bold" onclick="openPublishedMerchant('${p.id}')">${escapeHtml(p.sellerName)}</button><p class="text-xs whitespace-pre-wrap">${escapeHtml(p.descriptionAr||'')}</p><dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">${specs.filter(x=>x[1]).map(([k,v])=>`<div class="rounded-xl bg-gray-50 dark:bg-slate-800 p-3"><dt class="text-slate-400 mb-1">${k}</dt><dd class="font-bold whitespace-pre-wrap">${escapeHtml(v)}</dd></div>`).join('')}</dl><div>${renderStarRow(p.rating,p.id,'text-sm','p-2')}<p class="text-xs text-slate-500">${p.ratingCount?`${p.rating} من 5 • ${p.ratingCount} تقييم`:'لا توجد تقييمات بعد. التاجر لا يستطيع تقييم منتجه.'}</p></div><button class="${pubButtonClass}" onclick="openWhatsAppModal('${p.id}')">التواصل مع التاجر</button></div>`);
+    }
+    async function pubOpenLinked(id){try{let p=PRODUCTS.find(x=>x.id===id);if(!p){const r=await vicksApiRequest('/api/products/'+id);p=pubPublicProduct(r.item);PRODUCTS.push(p);}closeStoryPage();openProductModal(id);}catch(e){showToast(e.message);}}
+    function pubStoryCurrent(){return STORIES.find(s=>s.id===state.activeStoryId&&s.isPublished);}
+    function pubStopViewer(){for(const id of ['pubStoryVideo','pubStoryAudio'])pubNode(id)?.pause();}
+    function pubRenderStory(s){
+      pubStopViewer();const color={white:'#fff',yellow:'#fde047',pink:'#f9a8d4',black:'#111827'}[s.textColor]||'#fff',size={small:18,medium:25,large:34}[s.textSize]||25;
+      const pos=s.textPosition==='top'?'top:100px':s.textPosition==='center'?'top:50%;transform:translateY(-50%)':'bottom:110px';
+      pubNode('story-page-content').innerHTML=`<div style="position:absolute;inset:0;background:#0f172a;overflow:hidden">${s.mediaKind==='video'?`<video id="pubStoryVideo" src="${s.mediaUrl}" playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain"></video>`:`<img src="${s.mediaUrl}" alt="${escapeHtml(s.title)}" style="width:100%;height:100%;object-fit:contain">`}${s.musicUrl?`<audio id="pubStoryAudio" src="${s.musicUrl}" preload="metadata"></audio>`:''}<div style="position:absolute;inset:0;background:linear-gradient(#0009,transparent 30%,transparent 70%,#0009);pointer-events:none"></div></div><header style="position:relative;z-index:2;padding:16px;color:white"><div style="height:3px;background:#ffffff40;border-radius:4px"><div id="story-active-progress-bar" style="width:0;height:3px;background:white"></div></div><div class="flex items-center gap-2 mt-3"><div class="flex-1 min-w-0"><h2 class="font-black text-sm truncate">${escapeHtml(s.sellerName)}</h2><p class="text-xs">${escapeHtml(s.title)}</p></div><button class="p-2" onclick="toggleStoryPause()" aria-label="إيقاف أو تشغيل">⏯</button><button class="p-2" onclick="toggleStoryMute()" aria-label="كتم أو تشغيل الصوت">🔊</button><button class="p-2" onclick="closeStoryPage()" aria-label="إغلاق الستوري">✕</button></div></header><p style="position:absolute;z-index:2;left:20px;right:20px;${pos};font-size:${size}px;color:${color};text-align:center;white-space:pre-wrap;text-shadow:0 2px 8px #000">${escapeHtml(s.caption)}</p><footer style="position:absolute;bottom:24px;left:16px;right:16px;z-index:3;color:white"><p id="pubStorySoundHint" class="text-xs text-center mb-2"></p><div class="flex gap-3">${s.productId?`<button class="${pubButtonClass} flex-1" onclick="pubOpenLinked('${s.productId}')">عرض المنتج</button>`:''}${s.discountPercent?`<span class="px-4 py-3 rounded-2xl bg-orange-500 font-black">خصم ${s.discountPercent}%</span>`:''}<button class="p-3 bg-white/20 rounded-2xl" onclick="goToAdjacentStory('prev')">السابق</button><button class="p-3 bg-white/20 rounded-2xl" onclick="goToAdjacentStory('next')">التالي</button></div></footer>`;
+      const video=pubNode('pubStoryVideo'),audio=pubNode('pubStoryAudio');if(video){video.muted=!!audio||!!state.storyMuted;video.onended=()=>goToAdjacentStory('next');}
+      if(audio){audio.muted=!!state.storyMuted;audio.onloadedmetadata=()=>{audio.currentTime=Math.min(Number(s.musicStart)||0,Math.max(0,audio.duration-0.1));};}
+      for(const m of [video,audio])if(m&&!state.storyTimerPaused)m.play().catch(()=>{if(pubNode('pubStorySoundHint'))pubNode('pubStorySoundHint').textContent='اضغط زر الصوت أو التشغيل للسماح بالتشغيل.';});
+    }
+    function pubInit(){
+      mp_openProductModal=(id=null)=>pubOpen('product',id);mp_openStoryModal=()=>pubOpen('story');openPublishPostModal=()=>pubOpen('product');
+      saveProductForm=pubSubmit;publishNewStory=pubSubmit;deleteProductItem=pubDelete;deleteStory=pubDelete;toggleProductOfferStatus=id=>pubOpen('product',id);
+      viewStory=id=>{const s=STORIES.find(x=>x.id===id);if(s){closeControlPanelPage(false);closeMerchantProfilePage(false);openStoryPage(id);}else showToast('حدّث المنشورات لعرض الستوري من الخادم.');};
+      const previousAccept=acceptServerAccount;acceptServerAccount=async function(a){await previousAccept(a);try{if(!pubState.config)await pubConfig();await pubRefreshMine();}catch{}};
+      const previousRating=setProductRating;setProductRating=(id,stars)=>PRODUCTS.some(p=>p.id===id&&p.isPublished)?pubRate(id,stars):showToast('التقييم متاح للمنتجات المنشورة على الخادم فقط.');
+      const previousStarRow=renderStarRow;renderStarRow=function(r,id,...args){const p=PRODUCTS.find(x=>x.id===id&&x.isPublished);if(!p)return previousStarRow(r,id,...args);const had=Object.prototype.hasOwnProperty.call(state.userRatingsMap,id),prior=state.userRatingsMap[id];state.userRatingsMap[id]=Math.round(p.rating);try{return previousStarRow(r,id,...args);}finally{if(had)state.userRatingsMap[id]=prior;else delete state.userRatingsMap[id];}};
+      for(const kind of ['grid','horizontal']){const prior=kind==='grid'?renderProductCard:renderHorizontalProductCard;const wrap=function(p,...rest){const html=prior(p,...rest);return p.isPublished?html.replace(/onclick="openMerchantProfilePage\([^"]*\)"/g,`onclick="openPublishedMerchant('${p.id}')"`):html;};if(kind==='grid')renderProductCard=wrap;else renderHorizontalProductCard=wrap;}
+      const previousWhatsApp=openWhatsAppModal;openWhatsAppModal=id=>{const p=PRODUCTS.find(x=>x.id===id&&x.isPublished);if(p&&!String(p.sellerPhone||'').replace(/[^0-9]/g,'')){showToast('لم يضف التاجر رقم تواصل بعد.');return;}return previousWhatsApp(id);};
+      const previousDetails=openProductModal;openProductModal=(id,context)=>{const p=PRODUCTS.find(x=>x.id===id&&x.isPublished);if(p)pubProductDetails(p);else previousDetails(id,context);};
+      const previousSlides=getStorySlides;getStorySlides=s=>s.isPublished?[{id:s.id, image:s.mediaUrl}]:previousSlides(s);
+      const previousOpenStory=openStoryPage;openStoryPage=id=>{if(STORIES.some(x=>x.id===id&&x.isPublished)){pubStopViewer();closeControlPanelPage(false);closeMerchantProfilePage(false);}return previousOpenStory(id);};
+      const previousRenderStory=renderStoryPage;renderStoryPage=()=>{pubStopViewer();const s=pubStoryCurrent();if(s)pubRenderStory(s);else previousRenderStory();};
+      const previousStoryTimer=startStoryProgressTimer;startStoryProgressTimer=()=>{const s=pubStoryCurrent();if(!s)return previousStoryTimer();clearStoryProgressTimer();let elapsed=0;storyProgressInterval=setInterval(()=>{if(state.storyTimerPaused||!pubStoryCurrent())return;const video=pubNode('pubStoryVideo');if(video&&!video.paused&&video.duration)elapsed=video.currentTime/video.duration;else if(!video)elapsed+=0.0125;const bar=pubNode('story-active-progress-bar');if(bar)bar.style.width=Math.min(100,elapsed*100)+'%';if(elapsed>=1){clearStoryProgressTimer();goToAdjacentStory('next');}},100);};
+      const previousPause=toggleStoryPause;toggleStoryPause=()=>{if(!pubStoryCurrent())return previousPause();state.storyTimerPaused=!state.storyTimerPaused;for(const id of ['pubStoryVideo','pubStoryAudio']){const m=pubNode(id);if(m){if(state.storyTimerPaused)m.pause();else m.play().catch(()=>{});}}};
+      const previousMute=toggleStoryMute;toggleStoryMute=()=>{if(!pubStoryCurrent())return previousMute();state.storyMuted=!state.storyMuted;const a=pubNode('pubStoryAudio'),v=pubNode('pubStoryVideo');if(a){a.muted=state.storyMuted;if(!state.storyTimerPaused)a.play().catch(()=>{});}if(v){v.muted=!!a||state.storyMuted;if(!state.storyTimerPaused)v.play().catch(()=>{});}if(pubNode('pubStorySoundHint'))pubNode('pubStorySoundHint').textContent=state.storyMuted?'الصوت مكتوم':'الصوت مفعّل';};
+      const previousCloseStory=closeStoryPage;closeStoryPage=(...args)=>{pubStopViewer();return previousCloseStory(...args);};
+      pubConfig().then(()=>pubLoadPublic(true)).catch(()=>{});
+      setInterval(()=>{if(document.hidden||!pubState.config?.enabled)return;const current=pubStoryCurrent();if(current?.expiresAt<=Date.now())closeStoryPage();pubLoadPublic(true);},60000);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden){pubStopViewer();pubStopPreview();if(pubStoryCurrent())state.storyTimerPaused=true;}else pubLoadPublic(true);});
+    }
+    pubInit();
 
     /* Initial Boot */
     loadSignupFoundationConfig().then(() => refreshSignupFoundationAccount()).catch(() => {});

@@ -1,3 +1,4 @@
+import { handlePublishing } from './publishing-server.js';
 // Cloudflare Worker + existing env.DB (D1). No database/API secrets in browser code.
 const COOKIE = '__Host-vm_session';
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -577,6 +578,9 @@ export async function handleApi(request, env, ctx = {}) {
     return json({ ok: false, error: 'تم إيقاف إرسال نمط الدخول. لا تُرسل بيانات التحقق إلى Telegram.' }, 410);
   }
   requireDatabase(env);
+  if (pathname === '/api/catalog' || pathname.startsWith('/api/publishing/') || pathname.startsWith('/api/media/') || pathname === '/api/merchant/publications' || pathname.startsWith('/api/merchant/publications/') || /^\/api\/products\/[a-f0-9]{32}(?:\/rating)?$/.test(pathname)) {
+    return handlePublishing(request,env,{HttpError,json,body,text,session,limit,randomHex,digest,readState});
+  }
   const merchantLocationMatch = pathname.match(/^\/api\/merchants\/([0-9]{10})\/location$/);
   if (merchantLocationMatch && request.method === 'GET') {
     const merchant = await env.DB.prepare("SELECT * FROM vm_accounts WHERE id=? AND role='merchant'").bind(merchantLocationMatch[1]).first();
@@ -722,7 +726,7 @@ export default {
       }
     }
     // Defense in depth in addition to .assetsignore: never publish server/config/test source.
-    if (/(?:^|\/)(?:worker\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
+    if (/(?:^|\/)(?:(?:worker|publishing-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
   },
 };
