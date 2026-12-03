@@ -2093,63 +2093,25 @@
                   <div id="authRecoverEmailError" class="field-error"></div>
                 </div>
 
-                <!-- مكوّن التحقق الأمني (أنا لست روبوت) داخل نموذج استعادة كلمة المرور -->
+                <!-- recovery-turnstile:robot:start -->
                 <div class="field">
                   <span class="field-label">التحقق الأمني</span>
-                  <div id="authRecoverRobotCard" class="captcha-card">
-                    <div
-                      role="checkbox"
-                      tabindex="0"
-                      id="authRecoverRobotCheckboxTrigger"
-                      aria-checked="false"
-                      aria-label="أنا لست روبوت"
-                      class="captcha-left"
-                      onclick="authStartRecoverRobotChallenge()"
-                      onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); authStartRecoverRobotChallenge(); }"
-                    >
-                      <span id="authRecoverRobotCheckBox" class="captcha-check-box" aria-hidden="true">
-                        <i id="authRecoverRobotCheckIcon" class="fa-solid fa-check" style="display: none;"></i>
-                      </span>
-                      <div>
-                        <span id="authRecoverRobotTitleText" class="captcha-label-text">أنا لست روبوت</span>
-                        <span id="authRecoverRobotSubText" class="captcha-sub-text">اضغط لإتمام اختبار التحقق البشري</span>
-                      </div>
+                  <div id="authRecoverRobotCard">
+                    <div id="recoveryTurnstileField" hidden style="max-width:100%;overflow-x:auto">
+                      <div id="recoveryTurnstileWidget"></div>
                     </div>
-                    <div class="captcha-badge-box" aria-hidden="true">
-                      <i class="fa-solid fa-shield-halved" style="font-size: 16px;"></i>
-                      <span>VICKS Guard</span>
-                    </div>
-                  </div>
-
-                  <div id="authRecoverRobotChallengePanel" class="captcha-challenge-panel" aria-live="polite">
-                    <div class="captcha-challenge-top">
-                      <span id="authRecoverRobotChallengePrompt">حل المعادلة الحسابية التالية لإثبات التحقق البشري:</span>
-                      <button type="button" class="captcha-refresh-btn" onclick="authGenerateRecoverRobotChallenge()">
-                        <i class="fa-solid fa-arrows-rotate"></i>
-                        <span>تغيير</span>
+                    <div id="recoveryTurnstilePending" class="captcha-card">
+                      <button type="button" class="captcha-left" disabled aria-label="التحقق بضغطة واحدة — غير مفعّل حاليًا">
+                        <span class="captcha-check-box" aria-hidden="true"></span>
+                        <span class="captcha-label-text">التحقق بضغطة واحدة</span>
                       </button>
+                      <span class="captcha-badge-box" aria-hidden="true"><i class="fa-solid fa-shield-halved"></i><span>Turnstile</span></span>
                     </div>
-                    <div id="authRecoverRobotTilesGrid" class="captcha-math-row">
-                      <span id="authRecoverRobotMathEquation" class="captcha-math-equation">جارٍ إنشاء السؤال…</span>
-                      <input
-                        type="number"
-                        inputmode="numeric"
-                        id="authRecoverRobotMathAnswerInput"
-                        class="captcha-math-input"
-                        placeholder="الناتج"
-                        aria-label="ناتج المعادلة الحسابية"
-                        onkeydown="if (event.key === 'Enter') { event.preventDefault(); authSubmitRecoverRobotChallenge(); }"
-                      />
-                    </div>
-                    <div class="captcha-verify-row">
-                      <button type="button" class="captcha-verify-btn" onclick="authSubmitRecoverRobotChallenge()">
-                        تأكيد التحقق
-                      </button>
-                    </div>
+                    <div id="recoveryTurnstileStatus" class="field-hint" role="status" aria-live="polite">جارٍ تحميل إعدادات التحقق…</div>
                   </div>
-
                   <div id="authRecoverRobotError" class="field-error"></div>
                 </div>
+                <!-- recovery-turnstile:robot:end -->
 
                 <div class="field">
                   <button type="submit" id="authSendOtpBtn" class="primary-btn">
@@ -8925,103 +8887,9 @@
     ];
 
 
-    let authIsRecoverRobotVerified = false;
-    let authCurrentRecoverMathAnswer = null;
-
     function authResetRecoverRobotVerification() {
-      authIsRecoverRobotVerified = false;
-      authCurrentRecoverMathAnswer = null;
-      const card = document.getElementById('authRecoverRobotCard');
-      const trigger = document.getElementById('authRecoverRobotCheckboxTrigger');
-      const checkIcon = document.getElementById('authRecoverRobotCheckIcon');
-      const titleText = document.getElementById('authRecoverRobotTitleText');
-      const subText = document.getElementById('authRecoverRobotSubText');
-      const panel = document.getElementById('authRecoverRobotChallengePanel');
-      const ansInput = document.getElementById('authRecoverRobotMathAnswerInput');
-
-      if (card) card.classList.remove('is-verified', 'is-invalid');
-      if (trigger) trigger.setAttribute('aria-checked', 'false');
-      if (checkIcon) checkIcon.style.display = 'none';
-      if (titleText) titleText.textContent = 'أنا لست روبوت';
-      if (subText) subText.textContent = 'اضغط لإتمام اختبار التحقق البشري';
-      if (panel) panel.classList.remove('is-open');
-      if (ansInput) ansInput.value = '';
+      resetRecoveryTurnstile();
       authClearFieldError('authRecoverRobotCard', 'authRecoverRobotError');
-    }
-
-    function authStartRecoverRobotChallenge() {
-      if (authIsRecoverRobotVerified) return;
-      const panel = document.getElementById('authRecoverRobotChallengePanel');
-      if (!panel) return;
-      authGenerateRecoverRobotChallenge();
-      panel.classList.add('is-open');
-      authClearFieldError('authRecoverRobotCard', 'authRecoverRobotError');
-      setTimeout(() => {
-        const ansInput = document.getElementById('authRecoverRobotMathAnswerInput');
-        if (ansInput) ansInput.focus();
-      }, 20);
-    }
-
-    function authMakeRecoveryChallenge() {
-      const r = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-      const kind = r(0, 2);
-      if (kind === 0) { const a = r(11, 59), b = r(3, 29); return { text: `${a} + ${b} = ؟`, answer: a + b }; }
-      if (kind === 1) { const b = r(3, 29), a = b + r(5, 40); return { text: `${a} − ${b} = ؟`, answer: a - b }; }
-      const a = r(3, 9), b = r(3, 9); return { text: `${a} × ${b} = ؟`, answer: a * b };
-    }
-
-    function authGenerateRecoverRobotChallenge() {
-      const ch = authMakeRecoveryChallenge();
-      authCurrentRecoverMathAnswer = ch.answer;
-
-      const promptEl = document.getElementById('authRecoverRobotChallengePrompt');
-      const eqEl = document.getElementById('authRecoverRobotMathEquation');
-      const ansInput = document.getElementById('authRecoverRobotMathAnswerInput');
-
-      if (promptEl) promptEl.textContent = 'حل المعادلة الحسابية التالية لإثبات التحقق البشري:';
-      if (eqEl) eqEl.textContent = ch.text;
-      if (ansInput) {
-        ansInput.value = '';
-        ansInput.focus();
-      }
-    }
-
-    function authSubmitRecoverRobotChallenge() {
-      const ansInput = document.getElementById('authRecoverRobotMathAnswerInput');
-      if (!ansInput) return;
-
-      const rawVal = String(ansInput.value || '').trim();
-      const parsedVal = rawVal === '' ? NaN : Number(rawVal);
-
-      if (rawVal === '' || Number.isNaN(parsedVal) || parsedVal !== authCurrentRecoverMathAnswer) {
-        authShowFieldError('authRecoverRobotCard', 'authRecoverRobotError', 'الناتج غير صحيح، تم إنشاء سؤال جديد.');
-        authGenerateRecoverRobotChallenge();
-        if (ansInput) {
-          ansInput.value = '';
-          ansInput.focus();
-        }
-        return;
-      }
-
-      authIsRecoverRobotVerified = true;
-      const card = document.getElementById('authRecoverRobotCard');
-      const trigger = document.getElementById('authRecoverRobotCheckboxTrigger');
-      const checkIcon = document.getElementById('authRecoverRobotCheckIcon');
-      const titleText = document.getElementById('authRecoverRobotTitleText');
-      const subText = document.getElementById('authRecoverRobotSubText');
-      const panel = document.getElementById('authRecoverRobotChallengePanel');
-
-      if (card) {
-        card.classList.remove('is-invalid');
-        card.classList.add('is-verified');
-      }
-      if (trigger) trigger.setAttribute('aria-checked', 'true');
-      if (checkIcon) checkIcon.style.display = 'inline-block';
-      if (titleText) titleText.textContent = 'تم التحقق بنجاح — أنا لست روبوت';
-      if (subText) subText.textContent = 'تم تأكيد التحقق البشري بنجاح';
-      if (panel) panel.classList.remove('is-open');
-      authClearFieldError('authRecoverRobotCard', 'authRecoverRobotError');
-      showToast('تم التحقق البشري بنجاح');
     }
 
     function authResetRobotVerification() {
@@ -9306,6 +9174,12 @@
         recoverStep1Form.addEventListener('submit', async (e) => {
           e.preventDefault();
           authClearAllErrors();
+          try {
+            if (!signupFoundationConfig) await loadSignupFoundationConfig();
+          } catch {
+            authShowFieldError('authRecoverRobotCard', 'authRecoverRobotError', 'تعذر تحميل إعدادات التحقق؛ حاول مجددًا.');
+            return;
+          }
 
           const email = document.getElementById('authRecoverEmail').value.trim();
           let valid = true;
@@ -9315,7 +9189,7 @@
             valid = false;
           }
 
-          if (!authIsRecoverRobotVerified) {
+          if (signupFoundationConfig?.turnstileEnabled && !recoveryTurnstileToken) {
             authShowFieldError('authRecoverRobotCard', 'authRecoverRobotError', 'يرجى إتمام اختبار التحقق البشري (أنا لست روبوت) أولاً.');
             valid = false;
           }
@@ -9327,9 +9201,10 @@
           btn.innerHTML = '<span>جاري إرسال الرمز...</span>';
 
           try {
-            await vicksApiRequest('/api/auth/recovery/request', { email });
+            await vicksApiRequest('/api/auth/recovery/request', { email, turnstileToken: recoveryTurnstileToken });
           } catch (error) {
-            showToast(error.message);
+            resetRecoveryTurnstile();
+            authShowFieldError('authRecoverRobotCard', 'authRecoverRobotError', error.message);
           } finally {
             btn.disabled = false;
             btn.innerHTML = '<span>إرسال رمز التحقق</span>';
@@ -12253,6 +12128,8 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
     // Signup foundation: external delivery and Turnstile are runtime-gated by the server.
     let signupFoundationConfig = null;
     let signupTurnstileToken = '';
+    let recoveryTurnstileToken = '';
+    let recoveryTurnstileWidget = null;
     let signupTurnstileWidget = null;
     let signupTurnstileLoading = null;
     async function loadSignupFoundationConfig() {
@@ -12264,13 +12141,19 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
       document.getElementById('signupTurnstilePending').hidden = config.turnstileEnabled;
       document.getElementById('signupTurnstilePending').style.display = config.turnstileEnabled ? 'none' : '';
       document.getElementById('signupTurnstileStatus').textContent = config.turnstileEnabled ? 'جارٍ تجهيز التحقق…' : 'التحقق الحقيقي غير مفعّل لحين الربط؛ التسجيل متاح حاليًا بدون اختبار روبوت.';
+      document.getElementById('recoveryTurnstileField').hidden = !config.turnstileEnabled;
+      document.getElementById('recoveryTurnstilePending').hidden = config.turnstileEnabled;
+      document.getElementById('recoveryTurnstilePending').style.display = config.turnstileEnabled ? 'none' : '';
+      document.getElementById('recoveryTurnstileStatus').textContent = config.turnstileEnabled ? 'جارٍ تجهيز التحقق… خدمة إرسال الاستعادة غير مفعّلة بعد.' : 'التحقق الحقيقي مؤجّل لحين الربط. خدمة استعادة كلمة المرور غير مفعّلة؛ لم يتم إرسال أي رمز.';
       if (config.turnstileEnabled) {
         if (!config.turnstileSiteKey) {
           document.getElementById('signupTurnstileStatus').textContent = 'التحقق غير جاهز؛ لا يمكن إتمام التسجيل حتى إصلاح الإعدادات.';
+          document.getElementById('recoveryTurnstileStatus').textContent = 'التحقق غير جاهز؛ إعداداته لم تكتمل بعد.';
           throw new Error('التحقق البشري لم تكتمل إعداداته بعد');
         }
         loadSignupTurnstile().catch(() => {
           document.getElementById('signupTurnstileStatus').textContent = 'تعذر تحميل التحقق البشري؛ حدّث الصفحة للمحاولة مجددًا.';
+          document.getElementById('recoveryTurnstileStatus').textContent = 'تعذر تحميل التحقق البشري؛ حدّث الصفحة للمحاولة مجددًا.';
         });
       }
       return config;
@@ -12281,16 +12164,12 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         let timer;
         const ready = () => {
           clearTimeout(timer);
-          try {
-            signupTurnstileWidget = window.turnstile.render('#signupTurnstileWidget', {
-              sitekey: signupFoundationConfig.turnstileSiteKey, action: 'signup', language: 'ar', size: 'flexible', appearance: 'always',
-              callback: token => { signupTurnstileToken = token; document.getElementById('signupTurnstileStatus').textContent = 'تم التحقق؛ يمكنك إتمام التسجيل.'; },
-              'expired-callback': () => { signupTurnstileToken = ''; document.getElementById('signupTurnstileStatus').textContent = 'انتهت صلاحية التحقق؛ أعد المحاولة.'; },
-              'error-callback': () => { signupTurnstileToken = ''; document.getElementById('signupTurnstileStatus').textContent = 'تعذر التحقق؛ حاول مجددًا.'; },
-            });
-            document.getElementById('signupTurnstileStatus').textContent = '';
-            resolve();
-          } catch (error) { reject(error); }
+          // One official SDK, distinct widgets/tokens/actions. Failure in one never verifies the other.
+          for (const target of ['signup', 'recovery']) {
+            try { renderPreparedAuthTurnstile(target); }
+            catch { document.getElementById(target + 'TurnstileStatus').textContent = 'تعذر تجهيز التحقق؛ حدّث الصفحة للمحاولة مجددًا.'; }
+          }
+          resolve();
         };
         if (window.turnstile) { ready(); return; }
         window.vicksSignupTurnstileReady = ready;
@@ -12301,6 +12180,25 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         document.head.appendChild(script);
       });
       return signupTurnstileLoading;
+    }
+    function renderPreparedAuthTurnstile(target) {
+      const signup = target === 'signup';
+      if ((signup ? signupTurnstileWidget : recoveryTurnstileWidget) !== null) return;
+      const status = document.getElementById(target + 'TurnstileStatus');
+      const setToken = token => { if (signup) signupTurnstileToken = token; else recoveryTurnstileToken = token; };
+      const widget = window.turnstile.render('#' + target + 'TurnstileWidget', {
+        sitekey: signupFoundationConfig.turnstileSiteKey, action: target, language: 'ar', size: 'flexible', appearance: 'always',
+        callback: token => { setToken(token); status.textContent = signup ? 'تم التحقق؛ يمكنك إتمام التسجيل.' : 'تم التحقق الأمني فقط؛ إرسال استعادة كلمة المرور غير مفعّل بعد.'; },
+        'expired-callback': () => { setToken(''); status.textContent = 'انتهت صلاحية التحقق؛ أعد المحاولة.'; },
+        'error-callback': () => { setToken(''); status.textContent = 'تعذر التحقق؛ حاول مجددًا.'; },
+      });
+      if (signup) signupTurnstileWidget = widget; else recoveryTurnstileWidget = widget;
+      status.textContent = signup ? '' : 'خدمة إرسال استعادة كلمة المرور غير مفعّلة بعد.';
+    }
+    function resetRecoveryTurnstile() {
+      recoveryTurnstileToken = '';
+      if (signupFoundationConfig?.turnstileEnabled) document.getElementById('recoveryTurnstileStatus').textContent = 'أكمل التحقق؛ إرسال الاستعادة ما زال غير مفعّل.';
+      if (recoveryTurnstileWidget !== null && window.turnstile) window.turnstile.reset(recoveryTurnstileWidget);
     }
     function resetSignupTurnstile() {
       signupTurnstileToken = '';

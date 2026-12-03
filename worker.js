@@ -415,9 +415,9 @@ function signupPublicConfig(request, env) {
   const turnstileEnabled = env.TURNSTILE_ENABLED === 'true';
   return { ok:true, foundationEnabled:foundationOn(env), verificationEnabled:verificationOn(env), emailSendingEnabled:verificationOn(env) && env.EMAIL_DELIVERY_ENABLED==='true', referralRewardPoints:25, turnstileEnabled, turnstileSiteKey:turnstileEnabled && typeof env.TURNSTILE_SITE_KEY==='string' ? env.TURNSTILE_SITE_KEY : '' };
 }
-async function checkSignupTurnstile(request, data, env) {
+async function checkAuthTurnstile(request, data, env, action = 'signup') {
   if(env.TURNSTILE_ENABLED!=='true')return;
-  if(typeof env.TURNSTILE_SECRET_KEY!=='string'||!env.TURNSTILE_SECRET_KEY||typeof env.TURNSTILE_SITE_KEY!=='string'||!env.TURNSTILE_SITE_KEY)throw new HttpError(503,'التحقق البشري غير جاهز؛ لم يتم إنشاء الحساب.');
+  if(typeof env.TURNSTILE_SECRET_KEY!=='string'||!env.TURNSTILE_SECRET_KEY||typeof env.TURNSTILE_SITE_KEY!=='string'||!env.TURNSTILE_SITE_KEY)throw new HttpError(503,'التحقق البشري غير جاهز؛ لم يتم تنفيذ الطلب.');
   if(request.headers.get('origin')!==new URL(request.url).origin)throw new HttpError(403,'مصدر التسجيل غير مسموح');
   const token=data.turnstileToken;
   if(typeof token!=='string'||!token||token.length>2048)throw new HttpError(400,'أكمل التحقق البشري أولًا');
@@ -426,7 +426,7 @@ async function checkSignupTurnstile(request, data, env) {
     const r=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:env.TURNSTILE_SECRET_KEY,response:token,remoteip:request.headers.get('cf-connecting-ip')||undefined,idempotency_key:crypto.randomUUID()})});
     if(!r.ok)throw new Error();result=await r.json();
   }catch{throw new HttpError(503,'تعذر التحقق البشري؛ حاول لاحقًا.');}
-  if(result.success!==true||result.action!=='signup'||result.hostname!==new URL(request.url).hostname)throw new HttpError(400,'التحقق البشري غير صالح أو انتهت صلاحيته');
+  if(result.success!==true||result.action!==action||result.hostname!==new URL(request.url).hostname)throw new HttpError(400,'التحقق البشري غير صالح أو انتهت صلاحيته');
 }
 function makeReferralCode() { return 'VM'+randomHex(6).toUpperCase()+String(secureInteger(10)); }
 function referralValue(value) {
@@ -597,7 +597,7 @@ export async function handleApi(request, env, ctx = {}) {
     const country = text(data.country || '', 'country', 80);
     // City lives in the existing server-owned merchant snapshot: no schema migration.
     const city = data.city === undefined ? '' : text(data.city, 'city', 80, 2);
-    await checkSignupTurnstile(request,data,env);
+    await checkAuthTurnstile(request,data,env);
     const referral=await signupReferral(data,env);
     const id = String(1000000000n + BigInt('0x' + randomHex(8)) % 9000000000n);
     const salt = randomHex(16); const hash = await passwordHash(password, salt);
@@ -695,6 +695,16 @@ export async function handleApi(request, env, ctx = {}) {
     return json({ ok: true, text: result.response });
   }
   if (pathname === '/api/search/visual') return json({ ok: false, error: 'البحث بالصور غير مهيأ' }, 501);
+  // Prepared only: successful anti-bot proof NEVER means a reset email was sent.
+  if (pathname === '/api/auth/recovery/request' && request.method === 'POST') {
+    await limit(request,env,'recovery-request',5,3600000);
+    if (env.TURNSTILE_ENABLED === 'true') {
+      const data = await body(request);
+      emailValue(data.email);
+      await checkAuthTurnstile(request,data,env,'recovery');
+    }
+    return json({ok:false,code:'RECOVERY_NOT_CONFIGURED',error:'خدمة استعادة كلمة المرور غير مفعّلة بعد؛ لم يتم إرسال رمز أو تغيير كلمة المرور.'},501);
+  }
   if (pathname.startsWith('/api/auth/recovery') || pathname.startsWith('/api/auth/social')) return json({ ok: false, error: 'خدمة البريد أو تسجيل الدخول الاجتماعي غير مهيأة؛ لم يتم تنفيذ العملية.' }, 501);
   return json({ ok: false, error: 'المسار غير موجود' }, 404);
 }
