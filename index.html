@@ -1938,22 +1938,24 @@
                 <div id="authSignupPhoneError" class="field-error"></div>
               </div>
 
-              <!-- 4) الدولة (جميع دول العالم باللغة العربية فقط) -->
-              <div class="field">
-                <label for="authSignupCountrySelect" class="field-label">الدولة</label>
-                <div class="input-wrap">
-                  <span class="leading-icon"><i class="fa-solid fa-globe"></i></span>
-                  <select
-                    id="authSignupCountrySelect"
-                    name="authSignupCountrySelect"
-                    class="field-select has-leading-icon"
-                    aria-label="اختيار الدولة من جميع دول العالم"
-                    onchange="authOnCountryChange(this.value)"
-                  ></select>
+              <!-- city-oneclick:country:start -->
+              <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;">
+                <div class="field" style="min-width:0">
+                  <label for="authSignupCountrySelect" class="field-label">الدولة</label>
+                  <div class="input-wrap">
+                    <select id="authSignupCountrySelect" name="authSignupCountrySelect" class="field-select" aria-label="اختيار الدولة من جميع دول العالم" autocomplete="country-name" style="min-width:0;width:100%" onchange="authOnCountryChange(this.value)"></select>
+                  </div>
+                  <div id="authSignupCountryError" class="field-error"></div>
                 </div>
-                <div id="authSignupCountryError" class="field-error"></div>
+                <div class="field" style="min-width:0">
+                  <label for="authSignupCity" class="field-label">المدينة</label>
+                  <div class="input-wrap">
+                    <input id="authSignupCity" name="city" type="text" class="field-input" style="min-width:0;width:100%" placeholder="اسم مدينتك" autocomplete="address-level2" minlength="2" maxlength="80" required />
+                  </div>
+                  <div id="authSignupCityError" class="field-error"></div>
+                </div>
               </div>
-
+              <!-- city-oneclick:country:end -->
               <!-- 5) كلمة المرور مع مقياس قوة من 4 أجزاء -->
               <div class="field">
                 <label for="authSignupPassword" class="field-label">كلمة المرور</label>
@@ -2002,71 +2004,27 @@
                 <div class="strength-meta">يحصل صاحب الكود على 25 نقطة بعد تأكيد بريدك الإلكتروني، مرة واحدة.</div>
               </div>
               <!-- signup-foundation:referral:end -->
-              <!-- 6) اختبار الروبوت (التحقق البشري) -->
+              <!-- city-oneclick:robot:start -->
               <div class="field">
                 <span class="field-label">التحقق الأمني</span>
-                <!-- signup-foundation:turnstile:start -->
-                <div id="signupTurnstileField" hidden>
-                  <div id="signupTurnstileWidget"></div>
-                  <div id="signupTurnstileStatus" class="strength-meta" role="status">جارٍ تجهيز التحقق البشري…</div>
-                </div>
-                <!-- signup-foundation:turnstile:end -->
-                <div id="authRobotCard" class="captcha-card">
-                  <div
-                    role="checkbox"
-                    tabindex="0"
-                    id="authRobotCheckboxTrigger"
-                    aria-checked="false"
-                    aria-label="أنا لست روبوت"
-                    class="captcha-left"
-                    onclick="authStartRobotChallenge()"
-                    onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); authStartRobotChallenge(); }"
-                  >
-                    <span id="authRobotCheckBox" class="captcha-check-box" aria-hidden="true">
-                      <i id="authRobotCheckIcon" class="fa-solid fa-check" style="display: none;"></i>
-                    </span>
-                    <div>
-                      <span id="authRobotTitleText" class="captcha-label-text">أنا لست روبوت</span>
-                      <span id="authRobotSubText" class="captcha-sub-text">اضغط لإتمام اختبار التحقق البشري</span>
-                    </div>
+                <div id="authRobotCard">
+                  <!-- signup-foundation:turnstile:start -->
+                  <div id="signupTurnstileField" hidden style="max-width:100%;overflow-x:auto">
+                    <div id="signupTurnstileWidget"></div>
                   </div>
-                  <div class="captcha-badge-box" aria-hidden="true">
-                    <i class="fa-solid fa-shield-halved" style="font-size: 16px;"></i>
-                    <span>VICKS Guard</span>
-                  </div>
-                </div>
-
-                <!-- تحدي اختيار الرموز التفاعلي -->
-                <div id="authRobotChallengePanel" class="captcha-challenge-panel" aria-live="polite">
-                  <div class="captcha-challenge-top">
-                    <span id="authRobotChallengePrompt">حل المعادلة الحسابية التالية لإثبات التحقق البشري:</span>
-                    <button type="button" class="captcha-refresh-btn" onclick="authGenerateRobotChallenge()">
-                      <i class="fa-solid fa-arrows-rotate"></i>
-                      <span>تغيير</span>
+                  <!-- signup-foundation:turnstile:end -->
+                  <div id="signupTurnstilePending" class="captcha-card">
+                    <button type="button" class="captcha-left" disabled aria-label="التحقق بضغطة واحدة — غير مفعّل حاليًا">
+                      <span class="captcha-check-box" aria-hidden="true"></span>
+                      <span class="captcha-label-text">التحقق بضغطة واحدة</span>
                     </button>
+                    <span class="captcha-badge-box" aria-hidden="true"><i class="fa-solid fa-shield-halved"></i><span>Turnstile</span></span>
                   </div>
-                  <div id="authRobotTilesGrid" class="captcha-math-row">
-                    <span id="authRobotMathEquation" class="captcha-math-equation">جارٍ إنشاء السؤال…</span>
-                    <input
-                      type="number"
-                      inputmode="numeric"
-                      id="authRobotMathAnswerInput"
-                      class="captcha-math-input"
-                      placeholder="الناتج"
-                      aria-label="ناتج المعادلة الحسابية"
-                      onkeydown="if (event.key === 'Enter') { event.preventDefault(); authSubmitRobotChallenge(); }"
-                    />
-                  </div>
-                  <div class="captcha-verify-row">
-                    <button type="button" class="captcha-verify-btn" onclick="authSubmitRobotChallenge()">
-                      تأكيد التحقق
-                    </button>
-                  </div>
+                  <div id="signupTurnstileStatus" class="field-hint" role="status" aria-live="polite">جارٍ تحميل إعدادات التحقق…</div>
                 </div>
-
                 <div id="authSignupRobotError" class="field-error"></div>
               </div>
-
+              <!-- city-oneclick:robot:end -->
               <!-- زر إنشاء الحساب الرئيسي -->
               <div class="field">
                 <button type="submit" id="authSignupSubmitBtn" class="primary-btn">
@@ -2505,6 +2463,9 @@
                     </span>
                     <p id="profilePhone" dir="ltr">+201012345678 • مصر</p>
                     <p id="profileEmail" dir="ltr"></p>
+                    <!-- city-oneclick:dashboard:start -->
+                    <p id="profileCity" dir="auto" hidden></p>
+                    <!-- city-oneclick:dashboard:end -->
                 </div>
 
                 <!-- نبذة المتجر (Bio) -->
@@ -2761,7 +2722,7 @@
                             <input type="text" id="tabInputStoreName" required disabled class="profile-editable-field w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold disabled:opacity-65 disabled:cursor-not-allowed focus:outline-none focus:border-vicks-orange">
                         </div>
                         <div>
-                            <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">الدولة / المدينة</label>
+                            <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">الدولة</label>
                             <input type="text" id="tabInputCountry" required disabled class="profile-editable-field w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold disabled:opacity-65 disabled:cursor-not-allowed focus:outline-none focus:border-vicks-orange">
                         </div>
                     </div>
@@ -2774,6 +2735,10 @@
                         <div>
                             <label class="block font-bold text-gray-700 dark:text-gray-300 mb-1">البريد الإلكتروني</label>
                             <input type="email" id="tabInputEmail" dir="ltr" required disabled class="profile-editable-field w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold disabled:opacity-65 disabled:cursor-not-allowed focus:outline-none focus:border-vicks-orange">
+                            <!-- city-oneclick:profile-city:start -->
+                            <label for="tabInputCity" class="block font-bold text-gray-700 dark:text-gray-300 mb-1 mt-3">المدينة</label>
+                            <input type="text" id="tabInputCity" dir="auto" autocomplete="address-level2" maxlength="80" disabled class="profile-editable-field w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 font-bold disabled:opacity-65 disabled:cursor-not-allowed focus:outline-none focus:border-vicks-orange" placeholder="اسم المدينة">
+                            <!-- city-oneclick:profile-city:end -->
                         </div>
                     </div>
 
@@ -8154,6 +8119,21 @@
       showToast(`جاري فتح واتساب ${sellerName} 💬`);
     }
 
+    const merchantCityCache = new Map();
+    async function refreshPublicMerchantCity(sellerName, merchantId) {
+      if (!/^[0-9]{10}$/.test(String(merchantId || '')) || state.authAccount?.id === merchantId) return;
+      if (merchantCityCache.has(merchantId) && merchantCityCache.get(merchantId) > Date.now()) return;
+      merchantCityCache.set(merchantId, Date.now() + 60000);
+      try {
+        const result = await vicksApiRequest('/api/merchants/' + merchantId + '/location');
+        const target = ensureSellerProfile(sellerName);
+        if (target.merchantId !== result.accountId) return;
+        target.city = result.city;
+        target.country = result.country;
+        if (state.activeMerchantName === sellerName) renderMerchantProfilePage();
+      } catch { /* Do not invent a location or display one from another account. */ }
+    }
+
     function renderMerchantProfilePage() {
       const container = document.getElementById('merchant-profile-content');
       const topHandleEl = document.getElementById('merchant-profile-top-handle');
@@ -8161,6 +8141,7 @@
 
       const sellerName = state.activeMerchantName;
       const profile = ensureSellerProfile(sellerName);
+      if (profile.merchantId) refreshPublicMerchantCity(sellerName, profile.merchantId);
       const merchantState = getMerchantVerificationState(sellerName);
       const badgeMeta = getVerificationBadgeMeta(merchantState.badgeTier);
       const sellerStory = STORIES.find((s) => s.sellerKey === sellerName);
@@ -8360,6 +8341,7 @@
                 <i class="fa-regular fa-copy text-[11px]"></i>
               </button>
             </div>
+            ${profile.city ? `<p data-merchant-city dir="auto" class="text-slate-500 dark:text-slate-400 font-bold">${escapeHtml(profile.city)}</p>` : ''}
           </div>
 
           <!-- 3-Column Stats Row with Vertical Dividers -->
@@ -8942,9 +8924,6 @@
       }
     ];
 
-    let authIsRobotVerified = false;
-    let authCurrentChallengeIndex = 0;
-    let authCurrentMathAnswer = null;
 
     let authIsRecoverRobotVerified = false;
     let authCurrentRecoverMathAnswer = null;
@@ -8983,8 +8962,16 @@
       }, 20);
     }
 
+    function authMakeRecoveryChallenge() {
+      const r = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+      const kind = r(0, 2);
+      if (kind === 0) { const a = r(11, 59), b = r(3, 29); return { text: `${a} + ${b} = ؟`, answer: a + b }; }
+      if (kind === 1) { const b = r(3, 29), a = b + r(5, 40); return { text: `${a} − ${b} = ؟`, answer: a - b }; }
+      const a = r(3, 9), b = r(3, 9); return { text: `${a} × ${b} = ؟`, answer: a * b };
+    }
+
     function authGenerateRecoverRobotChallenge() {
-      const ch = authMakeChallenge();
+      const ch = authMakeRecoveryChallenge();
       authCurrentRecoverMathAnswer = ch.answer;
 
       const promptEl = document.getElementById('authRecoverRobotChallengePrompt');
@@ -9039,100 +9026,6 @@
 
     function authResetRobotVerification() {
       resetSignupTurnstile();
-      authIsRobotVerified = false;
-      authCurrentMathAnswer = null;
-      const card = document.getElementById('authRobotCard');
-      const trigger = document.getElementById('authRobotCheckboxTrigger');
-      const checkIcon = document.getElementById('authRobotCheckIcon');
-      const titleText = document.getElementById('authRobotTitleText');
-      const subText = document.getElementById('authRobotSubText');
-      const panel = document.getElementById('authRobotChallengePanel');
-      const ansInput = document.getElementById('authRobotMathAnswerInput');
-
-      if (card) card.classList.remove('is-verified', 'is-invalid');
-      if (trigger) trigger.setAttribute('aria-checked', 'false');
-      if (checkIcon) checkIcon.style.display = 'none';
-      if (titleText) titleText.textContent = 'أنا لست روبوت';
-      if (subText) subText.textContent = 'اضغط لإتمام اختبار التحقق البشري';
-      if (panel) panel.classList.remove('is-open');
-      if (ansInput) ansInput.value = '';
-    }
-
-    function authStartRobotChallenge() {
-      if (signupFoundationConfig?.turnstileEnabled) return;
-      if (authIsRobotVerified) return;
-      const panel = document.getElementById('authRobotChallengePanel');
-      if (!panel) return;
-      authGenerateRobotChallenge();
-      panel.classList.add('is-open');
-      authClearFieldError('authRobotCard', 'authSignupRobotError');
-      setTimeout(() => {
-        const ansInput = document.getElementById('authRobotMathAnswerInput');
-        if (ansInput) ansInput.focus();
-      }, 20);
-    }
-
-    function authMakeChallenge() {
-      const r = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-      const kind = r(0, 2);
-      if (kind === 0) { const a = r(11, 59), b = r(3, 29); return { text: `${a} + ${b} = ؟`, answer: a + b }; }
-      if (kind === 1) { const b = r(3, 29), a = b + r(5, 40); return { text: `${a} − ${b} = ؟`, answer: a - b }; }
-      const a = r(3, 9), b = r(3, 9); return { text: `${a} × ${b} = ؟`, answer: a * b };
-    }
-
-    function authGenerateRobotChallenge() {
-      authCurrentChallengeIndex += 1;
-      const ch = authMakeChallenge();
-      authCurrentMathAnswer = ch.answer;
-
-      const promptEl = document.getElementById('authRobotChallengePrompt');
-      const eqEl = document.getElementById('authRobotMathEquation');
-      const ansInput = document.getElementById('authRobotMathAnswerInput');
-
-      if (promptEl) promptEl.textContent = 'حل المعادلة الحسابية التالية لإثبات التحقق البشري:';
-      if (eqEl) eqEl.textContent = ch.text;
-      if (ansInput) {
-        ansInput.value = '';
-        ansInput.focus();
-      }
-    }
-
-    function authSubmitRobotChallenge() {
-      const ansInput = document.getElementById('authRobotMathAnswerInput');
-      if (!ansInput) return;
-
-      const rawVal = String(ansInput.value || '').trim();
-      const parsedVal = rawVal === '' ? NaN : Number(rawVal);
-
-      if (rawVal === '' || Number.isNaN(parsedVal) || parsedVal !== authCurrentMathAnswer) {
-        authShowFieldError('authRobotCard', 'authSignupRobotError', 'الناتج غير صحيح، تم إنشاء سؤال جديد.');
-        authGenerateRobotChallenge();
-        if (ansInput) {
-          ansInput.value = '';
-          ansInput.focus();
-        }
-        return;
-      }
-
-      authIsRobotVerified = true;
-      const card = document.getElementById('authRobotCard');
-      const trigger = document.getElementById('authRobotCheckboxTrigger');
-      const checkIcon = document.getElementById('authRobotCheckIcon');
-      const titleText = document.getElementById('authRobotTitleText');
-      const subText = document.getElementById('authRobotSubText');
-      const panel = document.getElementById('authRobotChallengePanel');
-
-      if (card) {
-        card.classList.remove('is-invalid');
-        card.classList.add('is-verified');
-      }
-      if (trigger) trigger.setAttribute('aria-checked', 'true');
-      if (checkIcon) checkIcon.style.display = 'inline-block';
-      if (titleText) titleText.textContent = 'تم التحقق بنجاح — أنا لست روبوت';
-      if (subText) subText.textContent = 'تم تأكيد التحقق البشري بنجاح';
-      if (panel) panel.classList.remove('is-open');
-      authClearFieldError('authRobotCard', 'authSignupRobotError');
-      showToast('تم التحقق البشري بنجاح');
     }
 
     function authShowFieldError(inputId, errorId, message) {
@@ -9337,6 +9230,7 @@
           const email = document.getElementById('authSignupEmail').value.trim();
           const localDigits = document.getElementById('authSignupPhone').value.replace(/\D/g, '');
           const countryIso = document.getElementById('authSignupCountrySelect').value;
+          const city = document.getElementById('authSignupCity').value.trim();
           const password = document.getElementById('authSignupPassword').value;
           let valid = true;
 
@@ -9364,12 +9258,17 @@
             valid = false;
           }
 
+          if (city.length < 2 || city.length > 80 || /[<>]/.test(city)) {
+            authShowFieldError('authSignupCity', 'authSignupCityError', 'أدخل اسم المدينة من حرفين إلى 80 حرفًا.');
+            valid = false;
+          }
+
           if (password.length < 8) {
             authShowFieldError('authSignupPassword', 'authSignupPasswordError', 'كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.');
             valid = false;
           }
 
-          if (signupFoundationConfig?.turnstileEnabled ? !signupTurnstileToken : !authIsRobotVerified) {
+          if (signupFoundationConfig?.turnstileEnabled && !signupTurnstileToken) {
             authShowFieldError('authRobotCard', 'authSignupRobotError', 'يرجى إتمام اختبار التحقق البشري (أنا لست روبوت) أولاً.');
             valid = false;
           }
@@ -9383,7 +9282,7 @@
 
           try {
             const fullPhone = `${authActiveCountry.code}${localDigits}`;
-            const response = await vicksApiRequest('/api/auth/signup', { storeName, email, password, phone: fullPhone, country: authActiveCountry.name, referralCode: signupFoundationConfig?.foundationEnabled ? document.getElementById('authSignupReferralCode').value.trim() : '', turnstileToken: signupTurnstileToken });
+            const response = await vicksApiRequest('/api/auth/signup', { storeName, email, password, phone: fullPhone, country: authActiveCountry.name, city, referralCode: signupFoundationConfig?.foundationEnabled ? document.getElementById('authSignupReferralCode').value.trim() : '', turnstileToken: signupTurnstileToken });
             await acceptServerAccount(response.account);
             ensureSellerProfile(storeName, { phone: fullPhone });
             showToast(`تم إنشاء حساب متجر "${storeName}" بنجاح!`);
@@ -9990,6 +9889,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
                 phone: '+201012345678',
                 telegram: '@vicksmarket',
                 country: 'مصر',
+                city: '',
                 tier: 'VIP',
                 bio: 'وصلتنا دفعة جديدة من العطور الفرنسية والشنط الجلد الفاخرة — تغليف هدايا مجاني.',
                 avatar: DEFAULT_IMG
@@ -10089,7 +9989,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
             if (!vicksHydrating && state.authAccount && appState.profile?.id === state.authAccount.id && window.VICKS_API_CONFIG && window.VICKS_API_CONFIG.enabled && window.VICKS_API_ADAPTER) {
                 // لا نرسل حقول الرصيد والصلاحيات: الخادم وحده يملكها
                 const safe = { profile: {}, settings: { ...appState.settings } };
-                ['id','storeName','phone','country','telegram','bio','avatar'].forEach(k => { if (appState.profile[k] !== undefined) safe.profile[k] = appState.profile[k]; });
+                ['id','storeName','phone','country','city','telegram','bio','avatar'].forEach(k => { if (appState.profile[k] !== undefined) safe.profile[k] = appState.profile[k]; });
                 queueServerState(safe);
             }
         }
@@ -10193,6 +10093,13 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
             if (modalPointsBalance) modalPointsBalance.textContent = Number(p.points) || 0;
             document.getElementById('merchantIdDisplay').textContent = normalizeTenDigitId(p.id);
             document.getElementById('profileEmail').textContent = p.email;
+            const cityLine = document.getElementById('profileCity');
+            cityLine.textContent = p.city || '';
+            cityLine.hidden = !p.city;
+            if (state.authAccount?.id === p.id) {
+                Object.assign(ensureSellerProfile(p.storeName), { merchantId:p.id, email:p.email, phone:p.phone, city:p.city || '', country:p.country, avatar:p.avatar });
+                merchantCityCache.delete(p.id);
+            }
             document.getElementById('profilePhone').textContent = `${p.phone} • ${p.country}`;
             document.getElementById('profileBio').textContent = p.bio;
             document.getElementById('merchantAvatar').src = p.avatar;
@@ -10356,6 +10263,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
             document.getElementById('tabInputCountry').value = p.country || 'مصر';
             document.getElementById('tabInputPhone').value = p.phone;
             document.getElementById('tabInputEmail').value = p.email;
+            document.getElementById('tabInputCity').value = p.city || '';
             document.getElementById('tabInputBio').value = p.bio;
             setProfileDataLocked(isProfileDataLocked);
         }
@@ -10409,6 +10317,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
             appState.profile.country = document.getElementById('tabInputCountry').value.trim() || 'مصر';
             appState.profile.phone = document.getElementById('tabInputPhone').value.trim();
             appState.profile.email = document.getElementById('tabInputEmail').value.trim();
+            appState.profile.city = document.getElementById('tabInputCity').value.trim();
             appState.profile.bio = document.getElementById('tabInputBio').value.trim();
             setProfileDataLocked(true);
             saveState();
@@ -12352,11 +12261,14 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
       document.getElementById('signupReferralField').hidden = !config.foundationEnabled;
       document.getElementById('signupReferralField').style.display = config.foundationEnabled ? '' : 'none';
       document.getElementById('signupTurnstileField').hidden = !config.turnstileEnabled;
-      document.getElementById('authRobotCard').hidden = config.turnstileEnabled;
-      document.getElementById('authRobotCard').style.display = config.turnstileEnabled ? 'none' : ''; 
+      document.getElementById('signupTurnstilePending').hidden = config.turnstileEnabled;
+      document.getElementById('signupTurnstilePending').style.display = config.turnstileEnabled ? 'none' : '';
+      document.getElementById('signupTurnstileStatus').textContent = config.turnstileEnabled ? 'جارٍ تجهيز التحقق…' : 'التحقق الحقيقي غير مفعّل لحين الربط؛ التسجيل متاح حاليًا بدون اختبار روبوت.';
       if (config.turnstileEnabled) {
-        document.getElementById('authRobotChallengePanel').classList.remove('is-open');
-        if (!config.turnstileSiteKey) throw new Error('التحقق البشري لم تكتمل إعداداته بعد');
+        if (!config.turnstileSiteKey) {
+          document.getElementById('signupTurnstileStatus').textContent = 'التحقق غير جاهز؛ لا يمكن إتمام التسجيل حتى إصلاح الإعدادات.';
+          throw new Error('التحقق البشري لم تكتمل إعداداته بعد');
+        }
         loadSignupTurnstile().catch(() => {
           document.getElementById('signupTurnstileStatus').textContent = 'تعذر تحميل التحقق البشري؛ حدّث الصفحة للمحاولة مجددًا.';
         });
@@ -12371,9 +12283,9 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
           clearTimeout(timer);
           try {
             signupTurnstileWidget = window.turnstile.render('#signupTurnstileWidget', {
-              sitekey: signupFoundationConfig.turnstileSiteKey, action: 'signup',
-              callback: token => { signupTurnstileToken = token; },
-              'expired-callback': () => { signupTurnstileToken = ''; },
+              sitekey: signupFoundationConfig.turnstileSiteKey, action: 'signup', language: 'ar', size: 'flexible', appearance: 'always',
+              callback: token => { signupTurnstileToken = token; document.getElementById('signupTurnstileStatus').textContent = 'تم التحقق؛ يمكنك إتمام التسجيل.'; },
+              'expired-callback': () => { signupTurnstileToken = ''; document.getElementById('signupTurnstileStatus').textContent = 'انتهت صلاحية التحقق؛ أعد المحاولة.'; },
               'error-callback': () => { signupTurnstileToken = ''; document.getElementById('signupTurnstileStatus').textContent = 'تعذر التحقق؛ حاول مجددًا.'; },
             });
             document.getElementById('signupTurnstileStatus').textContent = '';
@@ -12392,6 +12304,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
     }
     function resetSignupTurnstile() {
       signupTurnstileToken = '';
+      if (signupFoundationConfig?.turnstileEnabled) document.getElementById('signupTurnstileStatus').textContent = 'أكمل التحقق قبل إنشاء الحساب.';
       if (signupTurnstileWidget !== null && window.turnstile) window.turnstile.reset(signupTurnstileWidget);
     }
     async function refreshSignupFoundationAccount() {

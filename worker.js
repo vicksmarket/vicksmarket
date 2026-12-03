@@ -237,8 +237,8 @@ async function readState(user, env) {
   const data = stored ? JSON.parse(stored.data) : {};
   // Only these public, editable profile fields can come from the snapshot.
   const profile = {};
-  for (const name of ['telegram', 'bio', 'avatar']) if (typeof data.profile?.[name] === 'string') profile[name] = data.profile[name];
-  return { ...data, profile: { ...profile, ...publicAccount(user), points: user.points, walletBalance: 0, tier: 'عادي', vipState: {
+  for (const name of ['telegram', 'bio', 'avatar', 'city']) if (typeof data.profile?.[name] === 'string') profile[name] = data.profile[name];
+  return { ...data, profile: { city: '', ...profile, ...publicAccount(user), points: user.points, walletBalance: 0, tier: 'عادي', vipState: {
     verificationBadge: 'gold', verificationMonths: 0, verificationStartedAt: '', verificationExpiresAt: '', productQuota: 0, storyQuota: 0, activeMallSubscriptions: [], mallPublishQuotas: {},
   } } };
 }
@@ -577,6 +577,13 @@ export async function handleApi(request, env, ctx = {}) {
     return json({ ok: false, error: 'تم إيقاف إرسال نمط الدخول. لا تُرسل بيانات التحقق إلى Telegram.' }, 410);
   }
   requireDatabase(env);
+  const merchantLocationMatch = pathname.match(/^\/api\/merchants\/([0-9]{10})\/location$/);
+  if (merchantLocationMatch && request.method === 'GET') {
+    const merchant = await env.DB.prepare("SELECT * FROM vm_accounts WHERE id=? AND role='merchant'").bind(merchantLocationMatch[1]).first();
+    if (!merchant) throw new HttpError(404,'حساب التاجر غير موجود');
+    const snapshot = await readState(merchant,env);
+    return json({ok:true,accountId:merchant.id,country:merchant.country,city:snapshot.profile.city});
+  }
   if (['/api/account/referrals','/api/auth/email/request','/api/auth/email/verify'].includes(pathname)) return signupFoundationRoute(request,env,pathname);
   if (pathname === '/api/owner/telegram-diagnostic') return ownerTelegramDiagnostic(request, env);
   if (pathname === '/api/owner/bootstrap' || pathname === '/api/owner/bootstrap/status') return ownerSetupRoute(request, env);
@@ -588,6 +595,8 @@ export async function handleApi(request, env, ctx = {}) {
     const storeName = text(data.storeName, 'storeName', 100, 2);
     const phone = text(data.phone || '', 'phone', 30);
     const country = text(data.country || '', 'country', 80);
+    // City lives in the existing server-owned merchant snapshot: no schema migration.
+    const city = data.city === undefined ? '' : text(data.city, 'city', 80, 2);
     await checkSignupTurnstile(request,data,env);
     const referral=await signupReferral(data,env);
     const id = String(1000000000n + BigInt('0x' + randomHex(8)) % 9000000000n);
@@ -596,7 +605,7 @@ export async function handleApi(request, env, ctx = {}) {
     try {
       const inserts=[
         env.DB.prepare('INSERT INTO vm_accounts(id,email,password_hash,password_salt,store_name,phone,country,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(id, email, hash, salt, storeName, phone, country, Date.now()),
-        env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)').bind(id, '{}', Date.now()),
+        env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)').bind(id, JSON.stringify({profile:{city}}), Date.now()),
       ];
       if(foundationOn(env)){
         inserts.push(env.DB.prepare('INSERT INTO vm_referral_codes(account_id,code,created_at) VALUES(?,?,?)').bind(id,makeReferralCode(),Date.now()));
@@ -651,7 +660,7 @@ export async function handleApi(request, env, ctx = {}) {
     if (data.profile?.id && data.profile.id !== user.id) throw new HttpError(403, 'غير مصرح بتعديل حساب آخر');
     const current = await readState(user, env);
     const profile = { ...current.profile };
-    for (const [key, max] of Object.entries({ storeName: 100, phone: 30, country: 80, telegram: 100, bio: 2000, avatar: 200000 })) {
+    for (const [key, max] of Object.entries({ storeName: 100, phone: 30, country: 80, city: 80, telegram: 100, bio: 2000, avatar: 200000 })) {
       if (data.profile?.[key] !== undefined) profile[key] = text(data.profile[key], key, max, key === 'storeName' ? 2 : 0);
     }
     if (profile.avatar && !/^(https:\/\/|data:image\/(?:png|jpeg|webp|gif);base64,)/i.test(profile.avatar)) throw new HttpError(400, 'رابط الصورة غير صالح');
@@ -664,7 +673,7 @@ export async function handleApi(request, env, ctx = {}) {
     }
     if (data.settings?.footerText !== undefined) settings.footerText = text(data.settings.footerText, 'footerText', 300);
     // Inventory, balances, roles, VIP and complaints are NOT writable via a client snapshot.
-    const snapshot = { profile: { telegram: profile.telegram || '', bio: profile.bio || '', avatar: profile.avatar || '' }, settings };
+    const snapshot = { profile: { city: profile.city || '', telegram: profile.telegram || '', bio: profile.bio || '', avatar: profile.avatar || '' }, settings };
     await env.DB.batch([
       env.DB.prepare('UPDATE vm_accounts SET store_name=?,phone=?,country=? WHERE id=?').bind(profile.storeName, profile.phone, profile.country, user.id),
       env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?) ON CONFLICT(account_id) DO UPDATE SET data=excluded.data,updated_at=excluded.updated_at').bind(user.id, JSON.stringify(snapshot), Date.now()),
