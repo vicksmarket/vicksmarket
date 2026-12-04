@@ -14,11 +14,28 @@
     window.addEventListener('popstate',()=>{if(new URL(location.href).searchParams.get('deletionRules')==='1')openDeletionRules(true);else closeDeletionRules(true);});
     document.addEventListener('keydown',e=>{const p=document.getElementById('accountDeletionRulesPage');if(p.hidden)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeDeletionRules();}if(e.key==='Tab'){const a=[...p.querySelectorAll('button,a[href]')].filter(x=>x.getClientRects().length),first=a[0],last=a.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement.id==='deletionRulesHeading')){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}},true);
     const platformPreviousStorefronts=renderStorefronts;
-    renderStorefronts=function(){platformPreviousStorefronts();const root=document.getElementById('storefronts-container');if(!root)return;let status=document.getElementById('catalogStatus');if(!status){status=document.createElement('section');status.id='catalogStatus';status.className='max-w-lg mx-auto my-8 p-5 rounded-3xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-center space-y-3';root.prepend(status);}const filtered=getFilteredProducts(),search=Boolean(state.searchQuery||document.getElementById('productSearchInput')?.value?.trim());const visible=filtered.length===0||platformState.catalog==='error';status.hidden=!visible;status.style.display=visible?'block':'none';
-      if(!visible)return;const type=platformState.catalog,headline=search?'لا توجد نتائج مطابقة لبحثك':type==='error'?'تعذر تحميل المنتجات':type==='disabled'?'عرض المنتجات غير متاح مؤقتًا':type==='loading'?'جارٍ تحميل المنتجات…':'لا توجد منتجات منشورة حاليًا';
-      status.innerHTML='<h2 class="text-base font-black">'+headline+'</h2><p class="text-sm text-gray-600 dark:text-gray-300 leading-7">'+(type==='error'?'قد يكون الاتصال أو إعداد الخدمة غير متاح. حاول التحديث؛ لا نعرض منتجات تجريبية بدلًا من بيانات الخادم.':search?'جرّب كلمة أخرى أو امسح البحث والتصنيفات.':'فيكس ماركت منصة لعرض منتجات التجار والتواصل المباشر معهم؛ الدفع والشحن يُتفق عليهما مع التاجر خارج الموقع.')+'</p><div class="flex gap-2 justify-center flex-wrap"><button class="px-4 py-2 rounded-full bg-orange-50 text-orange-700 font-bold text-sm" onclick="pubLoadPublic(true)">تحديث المنتجات</button><button class="px-4 py-2 rounded-full bg-gray-100 dark:bg-slate-800 font-bold text-sm" onclick="resetAllFilters()">إظهار الكل</button></div>';
+    // Home cleanup: preserve the real catalog renderer; never add fake products.
+    renderStorefronts=function(){
+      platformPreviousStorefronts();
+      const root=document.getElementById('storefronts-container');if(!root)return;
+      const products=getFilteredProducts(),search=Boolean(state.searchQuery?.trim()||state.activeCategory!=='all'||state.activeSellerFilter);
+      if(!products.length)root.replaceChildren();
+      root.classList.add('vm-clean-catalog');root.classList.toggle('vm-catalog-empty',!products.length);
       const old=document.getElementById('empty-state');if(old)old.classList.add('hidden');
+      const status=document.createElement('p');status.id='catalogStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+      status.className='vm-catalog-status';
+      const type=platformState.catalog;
+      status.textContent=type==='error'?'تعذر تحميل المنتجات؛ حاول إعادة تحميل الصفحة.':type==='disabled'?'عرض المنتجات غير متاح حاليًا.':type==='loading'?'جارٍ تحميل المنتجات.':!products.length?(search?'لا توجد نتائج مطابقة للبحث أو التصنيف.':'لا توجد منتجات منشورة حاليًا.') : '';
+      // Landing is intentionally blank. A search failure remains a quiet, useful hint.
+      status.classList.toggle('vm-search-empty',!products.length&&search&&type==='ready');
+      root.prepend(status);
+      const watermark=document.createElement('div');watermark.id='homeWatermark';watermark.setAttribute('aria-hidden','true');
+      watermark.innerHTML='<div class="vm-watermark-brand"><img data-site-logo alt="" draggable="false"><span dir="ltr">VICKS MARKET</span></div>';
+      const logo=document.querySelector('#app-root > header img[data-site-logo]')?.getAttribute('src');if(logo)watermark.querySelector('img').src=logo;
+      root.append(watermark);
     };
+    function homeSyncBrowserTheme(){const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=document.documentElement.classList.contains('dark')?'#0f172a':'#ffffff';}
+    homeSyncBrowserTheme();new MutationObserver(homeSyncBrowserTheme).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
     function platformCommunityNotice(message,error=false){for(const id of ['suggestions-page-feed','complaints-page-feed']){const feed=document.getElementById(id);if(!feed)continue;let el=feed.parentElement.querySelector('[data-community-status]');if(!el){el=document.createElement('div');el.dataset.communityStatus='1';el.className='p-3 text-sm leading-7';el.setAttribute('role','status');feed.before(el);}el.textContent=message;el.style.color=error?'#b91c1c':'';}}
     function communityMap(e){const status={review:'قيد المراجعة',progress:'جاري المتابعة',resolved:'تم الحل'}[e.status];return {...e,type:e.visibility,title:'',status,authorType:'merchant',avatar:DEFAULT_IMG,time:new Date(e.createdAt).toLocaleString('ar-EG'),createdTs:e.createdAt,createdAt:new Date(e.createdAt).toLocaleString('ar-EG'),confirmCount:e.likes,confirmedByMe:e.myVote===1,likedByMe:e.myVote===1,dislikedByMe:e.myVote===-1,replies:e.replies.map(r=>({...r,avatar:DEFAULT_IMG,time:new Date(r.createdAt).toLocaleString('ar-EG'),likes:r.likes,likedByMe:r.likedByMe}))};}
     async function communityLoad(scope=platformState.scope,more=false){const generation=++platformState.requests,who=state.authAccount?.id||null;if(platformState.scope!==scope){state.complaints=[];state.suggestions=[];}platformState.scope=scope;
