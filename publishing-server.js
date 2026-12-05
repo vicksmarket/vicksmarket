@@ -63,8 +63,8 @@ export async function handlePublishing(request,env,h){
     (SELECT COALESCE(AVG(stars),0) FROM vm_product_ratings r WHERE r.product_id=p.id) AS rating_average
     FROM vm_publications p JOIN vm_accounts a ON a.id=p.account_id LEFT JOIN vm_merchant_state s ON s.account_id=a.id
     WHERE p.id IN (${ids.map(()=>'?').join(',')}) AND a.role='merchant'${visibleAccount}`).bind(...ids));
-   for(const p of found){const data=JSON.parse(p.data);let city='';try{city=JSON.parse(p.merchant_data||'{}').profile?.city||'';}catch{}
-    mapped.set(p.id,{...data,id:p.id,kind:p.kind,mallId:p.mall_id,revision:p.revision,createdAt:p.created_at,expiresAt:p.expires_at,sellerId:p.seller_id,sellerName:p.store_name,sellerPhone:p.phone,country:p.country,city,images:(data.imageIds||[]).map(url),mediaUrl:data.mediaId?url(data.mediaId):null,musicUrl:data.musicId?url(data.musicId):null,rating:p.kind==='product'?Math.round(p.rating_average*10)/10:0,ratingCount:p.kind==='product'?p.rating_count:0});
+   for(const p of found){const data=JSON.parse(p.data);let sellerCity='';try{sellerCity=JSON.parse(p.merchant_data||'{}').profile?.city||'';}catch{}const city=typeof data.city==='string'?data.city:sellerCity;
+    mapped.set(p.id,{...data,id:p.id,kind:p.kind,mallId:p.mall_id,revision:p.revision,createdAt:p.created_at,expiresAt:p.expires_at,sellerId:p.seller_id,sellerName:p.store_name,sellerPhone:p.phone,country:p.country,city,sellerCity,images:(data.imageIds||[]).map(url),mediaUrl:data.mediaId?url(data.mediaId):null,musicUrl:data.musicId?url(data.musicId):null,rating:p.kind==='product'?Math.round(p.rating_average*10)/10:0,ratingCount:p.kind==='product'?p.rating_count:0});
    }
   }
   return publications.map(p=>mapped.get(p.id)).filter(Boolean);
@@ -149,7 +149,7 @@ export async function handlePublishing(request,env,h){
   for(const key of ['rating','stars','points','sellerId','accountId'])if(input[key]!==undefined)fail(400,'التقييم والرصيد وهوية التاجر ليست حقول نشر قابلة للتعديل');
   if(!idOK(input.requestId))fail(400,'مفتاح محاولة النشر غير صالح');const kind=existing?.kind||input.kind;if(!['product','story'].includes(kind))fail(400,'نوع نشر غير صحيح');
   const ids=[],data={};let mall=null,cost=0;
-  data.title=text(input.title,'العنوان',140,2);data.caption=text(input.caption||'','الوصف',3000);
+  data.caption=text(input.caption||'','الوصف',3000);data.title=text(kind==='story'&&(input.title===undefined||input.title==='')?'ستوري':input.title,'العنوان',140,2);
   data.discountPercent=input.discountPercent===undefined||input.discountPercent===null||input.discountPercent===''?0:input.discountPercent;
   if(!Number.isInteger(data.discountPercent)||data.discountPercent<0||data.discountPercent>99)fail(400,'الخصم اختياري ومن 1 إلى 99 عند إضافته');
   if(kind==='product'){
@@ -159,8 +159,19 @@ export async function handlePublishing(request,env,h){
    if(!Array.isArray(input.imageIds)||input.imageIds.length<1||input.imageIds.length>5||new Set(input.imageIds).size!==input.imageIds.length)fail(400,'أضف من صورة إلى خمس صور مختلفة');
    for(const id of input.imageIds){await asset(id,user,'image');ids.push(id);}data.imageIds=input.imageIds;
    for(const [key,max] of Object.entries({brand:80,material:250,color:100,size:100,sku:80,delivery:500}))data[key]=text(input[key]||'',key,max);
+   // Store per-product city in existing JSON; explicit blank must not inherit account city.
+   const oldData=existing?JSON.parse(existing.data):{};
+   if(input.city!==undefined)data.city=text(input.city,'المدينة',80);
+   else if(!existing)data.city='';
+   else if(typeof oldData.city==='string')data.city=oldData.city;
    data.condition=input.condition||'new';if(!['new','used'].includes(data.condition))fail(400,'حالة المنتج غير صحيحة');data.stock=input.stock===undefined?1:input.stock;if(!Number.isInteger(data.stock)||data.stock<0||data.stock>1000000)fail(400,'الكمية غير صحيحة');
   }else{
+   const oldData=existing?JSON.parse(existing.data):{};
+   const storyPrice=input.storyPrice===undefined?(oldData.storyPrice??null):input.storyPrice;
+   if(storyPrice!==null&&(typeof storyPrice!=='number'||!Number.isFinite(storyPrice)||storyPrice<0.01||storyPrice>100000000))fail(400,'سعر الستوري اختياري ويجب أن يكون رقمًا صالحًا');
+   data.storyPrice=storyPrice===null?null:Math.round(storyPrice*100)/100;
+   const reaction=input.reactionEmoji===undefined?(oldData.reactionEmoji||'❤️'):input.reactionEmoji;
+   if(!["❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","🩷","🩵","🩶","💔","❤️‍🔥","💕","💖","💗","💘","😍","🥰","😘","😊","😁","😂","🤣","🥹","🥳","😎","🤩","😮","😲","😢","😭","🥺","😡","🤬","🤔","😴","🤯","😱","👍","👎","👏","🙌","🙏","💪","🤝","👌","✌️","🤟","🔥","💯","🎉","🎊","✨","⭐","🌟","🌹","💐","🎁"].includes(reaction))fail(400,'اختر رمز تفاعل من القائمة');data.reactionEmoji=reaction;
    const a=await asset(input.mediaId,user);if(!['image','video'].includes(a.kind))fail(400,'الستوري صورة أو فيديو');data.mediaId=a.id;data.mediaKind=a.kind;ids.push(a.id);
    if(input.musicId){await asset(input.musicId,user,'audio');if(input.musicRightsConfirmed!==true)fail(400,'أكد حق استخدام الملف الصوتي');data.musicId=input.musicId;data.musicRightsConfirmed=true;ids.push(input.musicId);}
    data.textColor=input.textColor||'white';data.textPosition=input.textPosition||'bottom';data.textSize=input.textSize||'medium';if(!['white','yellow','pink','black'].includes(data.textColor)||!['top','center','bottom'].includes(data.textPosition)||!['small','medium','large'].includes(data.textSize))fail(400,'إعدادات كتابة الستوري غير صالحة');
