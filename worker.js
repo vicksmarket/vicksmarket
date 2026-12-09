@@ -1,3 +1,4 @@
+import { handleOwnerTemporary } from './owner-temporary-server.js';
 import { handleCommunity, communityReady, communityMaintenance } from './community-server.js';
 import { deletionTableExists, accountDeletion, purgeAccount, runDeletionMaintenance, handleAccountDeletion } from './account-deletion-server.js';
 import { handlePublishing } from './publishing-server.js';
@@ -648,6 +649,7 @@ async function signupFoundationRoute(request,env,path){
 export async function handleApi(request, env, ctx = {}) {
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === '/api/auth/signup/config' && request.method === 'GET') return json(signupPublicConfig(request,env));
+  if(pathname.startsWith('/api/owner/temporary/'))return handleOwnerTemporary(request,env,{HttpError,json,body,limit,digest,randomHex,passwordHash,equal,secureInteger,privateOwnerChat,ownerTelegram,publicAccount,sessionCookie,SESSION_MS,notifyOwnerLogin});
   if (pathname === '/api/health' && request.method === 'GET') {
     requireDatabase(env);
     await env.DB.prepare('SELECT 1 AS ok').first();
@@ -831,7 +833,7 @@ export default {
       }
     }
     // Defense in depth in addition to .assetsignore: never publish server/config/test source.
-    if (/(?:^|\/)(?:(?:worker|publishing-server|account-deletion-server|community-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
+    if (/(?:^|\/)(?:(?:worker|publishing-server|account-deletion-server|community-server|owner-temporary-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
   },
 };
