@@ -294,6 +294,43 @@ async function privateOwnerChat(env) {
 async function ownerTelegram(env, message) {
   return telegramCall(env, 'sendMessage', { chat_id: env.OWNER_TELEGRAM_CHAT_ID, text: message, protect_content: true, link_preview_options: { is_disabled: true } });
 }
+// Owner setup diagnostic: no sendMessage, no generated credentials, no account mutation.
+async function ownerBootstrapDiagnostic(request,env){
+  const report=(code,message,ok=false)=>json({ok,code,message});
+  if(request.method!=='GET')return report('GET_REQUIRED','الفحص يستخدم GET فقط.');
+  if(env.OWNER_BOOTSTRAP_ENABLED!=='true')return report('SETUP_DISABLED','متغير تفعيل تهيئة المالك ليس true في نسخة الخادم الحالية.');
+  if(env.OWNER_BOOTSTRAP_ORIGIN!==new URL(request.url).origin||!String(env.OWNER_BOOTSTRAP_ORIGIN).startsWith('https://'))return report('ORIGIN_MISMATCH','أصل الموقع المضبوط لا يطابق أصل هذا الطلب حرفيًا.');
+  try{telegramSettings(env);}catch{return report('BOT_SETTINGS_INVALID','صيغة إعداد البوت أو المحادثة غير مكتملة؛ لا ترسل القيم لأي شخص.');}
+  const required={vm_accounts:['id','email','password_hash','password_salt','pin_hash','pin_salt','role','store_name','created_at'],vm_merchant_state:['account_id','data','updated_at'],vm_owner_bootstrap:['id','status','expires_at','event_id','owner_id','slot_hash','slots_json','updated_at']};
+  for(const [table,columns]of Object.entries(required)){
+    const actual=(await env.DB.prepare('PRAGMA table_info('+table+')').all()).results.map(x=>x.name);
+    if(columns.some(c=>!actual.includes(c)))return report('SETUP_SCHEMA_INCOMPLETE','أحد جداول التهيئة لا يحتوي الأعمدة المطلوبة. لا تشغّل ترحيلات عشوائية.');
+  }
+  if((await env.DB.prepare("SELECT COUNT(*) AS n FROM vm_accounts WHERE role='owner'").first()).n!==0)return report('OWNER_EXISTS','يوجد حساب مالك؛ الفحص لن يعيد تهيئته أو يغيره.');
+  const setup=await env.DB.prepare('SELECT status FROM vm_owner_bootstrap WHERE id=1').first();
+  if(!setup||!['failed','armed'].includes(setup.status))return report('SETUP_STATE_BLOCKED','حالة التهيئة لا تسمح بهذا الفحص؛ لا تعد تسليحها تلقائيًا.');
+  // Diagnostic counters only; never changes accounts, setup state, sessions or secrets.
+  await limit(request,env,'owner-setup-read-diagnostic-ip',3,600000);
+  await limit(request,env,'owner-setup-read-diagnostic-global',6,600000,'fixed-owner-chat');
+  async function read(method,payload){
+    try{
+      const r=await fetch('https://api.telegram.org/bot'+env.OWNER_TELEGRAM_BOT_TOKEN+'/'+method,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      let d;try{d=await r.json();}catch{return {failure:'TELEGRAM_BAD_RESPONSE'};}
+      if(r.status===429||d.error_code===429)return {failure:'TELEGRAM_RATE_LIMIT'};
+      if(r.status===401||r.status===404||d.error_code===401)return {failure:'BOT_TOKEN_REJECTED'};
+      if(!r.ok||d.ok!==true)return {failure:method==='getChat'?'PRIVATE_CHAT_UNAVAILABLE':'BOT_CHECK_FAILED'};
+      return {result:d.result};
+    }catch{return {failure:'TELEGRAM_UNREACHABLE'};}
+  }
+  const messages={TELEGRAM_BAD_RESPONSE:'استجابة غير صالحة من مزود البوت.',TELEGRAM_RATE_LIMIT:'مزود البوت يطلب الانتظار؛ لا تكرر الفحص.',BOT_TOKEN_REJECTED:'مزود البوت رفض توكن البوت المضبوط في الخادم. لا ترسله هنا.',PRIVATE_CHAT_UNAVAILABLE:'البوت لا يستطيع قراءة المحادثة المحددة: تحقق من المحادثة الخاصة وبدء البوت وصحة Chat ID عندك.',BOT_CHECK_FAILED:'تعذر تأكيد هوية البوت؛ لم يتم إرسال رسالة.',TELEGRAM_UNREACHABLE:'تعذر الاتصال بمزود البوت أو انتهت مهلة الفحص.'};
+  const bot=await read('getMe',{});if(bot.failure)return report(bot.failure,messages[bot.failure]);
+  if(bot.result?.is_bot!==true)return report('BOT_IDENTITY_INVALID','استجابة المزود لا تؤكد أن الهوية بوت.');
+  const chat=await read('getChat',{chat_id:env.OWNER_TELEGRAM_CHAT_ID});if(chat.failure)return report(chat.failure,messages[chat.failure]);
+  if(chat.result?.type!=='private')return report('CHAT_NOT_PRIVATE','الوجهة المضبوطة ليست محادثة خاصة؛ لم يتم إرسال بيانات.');
+  if(String(chat.result.id)!==env.OWNER_TELEGRAM_CHAT_ID)return report('CHAT_ID_MISMATCH','هوية المحادثة التي أعادها المزود لا تطابق إعداد الخادم.');
+  return report('READ_CHECKS_PASSED','نجح فحص هوية البوت والمحادثة وأعمدة الجداول. هذا لا يثبت إرسال رسالة أو نجاح حفظ حساب؛ لا تعد محاولة التهيئة تلقائيًا.',true);
+}
+
 async function ownerSetupRoute(request, env) {
   const path = new URL(request.url).pathname;
   if (path === '/api/owner/bootstrap/status' && request.method === 'GET') {
@@ -317,6 +354,7 @@ async function ownerSetupRoute(request, env) {
     WHERE id=1 AND status='armed' AND expires_at>?
     AND NOT EXISTS(SELECT 1 FROM vm_accounts WHERE role='owner') RETURNING id`).bind(eventId, Date.now(), Date.now()).first();
   if (!armed) throw new HttpError(409, 'التهيئة غير مسلحة أو انتهت أو سبق استخدامها أو يوجد مالك بالفعل؛ لم يتم تغيير أي حساب');
+  let setupStage='SETUP_CHAT_CHECK_FAILED';
   try {
     await privateOwnerChat(env);
     const email = 'owner-' + randomHex(8) + '@owner.invalid';
@@ -329,6 +367,7 @@ async function ownerSetupRoute(request, env) {
     for (let i=slots.length-1;i>0;i--) { const j=secureInteger(i+1); [slots[i],slots[j]]=[slots[j],slots[i]]; }
     const hash = await passwordHash(password, salt); const pinHash = await passwordHash(pin, pinSalt);
     const slotHash = await digest(String(target));
+    setupStage='SETUP_SEND_FAILED';
     await ownerTelegram(env, [
       'تهيئة مالك Vicks Market — نسخة الاختبار', 'مرجع العملية: ' + eventId,
       'معرّف حساب المالك: ' + id, 'بريد الدخول: ' + email,
@@ -337,6 +376,7 @@ async function ownerSetupRoute(request, env) {
       'هذه بيانات مولّدة من الخادم، وليست بيانات أي مستخدم.',
       'لا تستخدمها إلا بعد ظهور نجاح التهيئة بالموقع. احفظها بأمان ثم احذف هذه الرسالة.',
     ].join('\n'));
+    setupStage='SETUP_SAVE_FAILED';
     await env.DB.batch([
       env.DB.prepare('INSERT INTO vm_accounts(id,email,password_hash,password_salt,pin_hash,pin_salt,role,store_name,created_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,email,hash,salt,pinHash,pinSalt,'owner','مالك فيكس ماركت',Date.now()),
       env.DB.prepare('INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)').bind(id,'{}',Date.now()),
@@ -346,7 +386,7 @@ async function ownerSetupRoute(request, env) {
   } catch {
     // Never retry automatically: a timed-out delivery may still have arrived.
     await env.DB.prepare("UPDATE vm_owner_bootstrap SET status='failed',updated_at=? WHERE id=1 AND status='sending' AND event_id=?").bind(Date.now(),eventId).run();
-    throw new HttpError(503, 'لم تكتمل التهيئة؛ لا تستخدم رسالة محتملة ولا تكرر الطلب. راجع إعدادات التهيئة الخاصة.');
+    throw new HttpError(503, 'لم تكتمل التهيئة؛ لا تستخدم رسالة محتملة ولا تكرر الطلب. رمز التشخيص: '+setupStage);
   }
 }
 async function ownerSelectedValue(user, data, env) {
@@ -694,6 +734,7 @@ export async function handleApi(request, env, ctx = {}) {
   if (pathname === '/api/account/challenges') return accountChallenges(request,env);
   if (['/api/account/referrals','/api/auth/email/request','/api/auth/email/verify'].includes(pathname)) return signupFoundationRoute(request,env,pathname);
   if (pathname === '/api/owner/telegram-diagnostic') return ownerTelegramDiagnostic(request, env);
+  if(pathname==='/api/owner/bootstrap/diagnostic')return ownerBootstrapDiagnostic(request,env);
   if (pathname === '/api/owner/bootstrap' || pathname === '/api/owner/bootstrap/status') return ownerSetupRoute(request, env);
   if ((pathname === '/api/auth/google/start' || pathname === GOOGLE_CALLBACK) && request.method === 'GET') return handleGoogle(request, env, ctx);
   if (pathname === '/api/auth/signup' && request.method === 'POST') {
