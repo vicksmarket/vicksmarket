@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://vicksmarket.vicksmarket.workers.dev/sitemap.xml

@@ -21,7 +21,7 @@ export async function purgeAccount(env,id,now=Date.now()){
  if(present.has('vm_referral_rewards'))add('DELETE FROM vm_referral_rewards WHERE (invitee_id=? OR beneficiary_id=?)',id,id);
  if(present.has('vm_referral_links'))add('DELETE FROM vm_referral_links WHERE (invitee_id=? OR referrer_id=?)',id,id);
  // Optional tables may predate this release; do not assume every old migration exists.
- for(const name of ['vm_referral_codes','vm_email_verified','vm_email_challenges','vm_google_identities','vm_deletion_reauth','vm_sessions','vm_merchant_state'])if(present.has(name))add('DELETE FROM '+name+' WHERE account_id=?',id);
+ for(const name of ['vm_referral_codes','vm_email_verified','vm_email_challenges','vm_google_identities','vm_facebook_identities','vm_deletion_reauth','vm_sessions','vm_merchant_state'])if(present.has(name))add('DELETE FROM '+name+' WHERE account_id=?',id);
  if(present.has('vm_owner_bootstrap'))add('UPDATE vm_owner_bootstrap SET owner_id=NULL WHERE owner_id=?',id);
  add("DELETE FROM vm_accounts WHERE id=? AND role='merchant'",id);
  // Queueing media cleanup and removing all account-linked live records is one transaction.
@@ -49,12 +49,12 @@ export async function handleAccountDeletion(request,env,h){
  if(ready){const row=await env.DB.prepare('SELECT last_success_at FROM vm_deletion_maintenance WHERE id=1').first();schedulerReady=!!row&&row.last_success_at<=Date.now()&&Date.now()-row.last_success_at<20*60*1000;}
  const storageReady=typeof env.MEDIA?.delete==='function';
  const enabled=ready&&schedulerReady&&storageReady&&env.ACCOUNT_DELETION_ENABLED==='true';
- const googleOnly=user.password_hash==='!google-only';
+ const socialProvider=user.password_hash==='!google-only'?'google':user.password_hash==='!facebook-only'?'facebook':null;const googleOnly=!!socialProvider;
  const token=request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-vm_session=([a-f0-9]{64})(?:;|$)/)?.[1];
  const sessionHash=token?await digest(token):'';
  let recentGoogleAuth=false;
  if(ready&&googleOnly)recentGoogleAuth=!!await env.DB.prepare('SELECT 1 AS yes FROM vm_deletion_reauth WHERE session_hash=? AND account_id=? AND expires_at>?').bind(sessionHash,user.id,Date.now()).first();
- if(path==='/api/account/deletion'&&request.method==='GET')return json({ok:true,accountId:user.id,enabled,schemaReady:ready,schedulerReady,storageReady,graceDays:7,policyVersion:DELETION_POLICY_VERSION,confirmationMethod:googleOnly?'google_reauth':'password',recentGoogleAuth});
+ if(path==='/api/account/deletion'&&request.method==='GET')return json({ok:true,accountId:user.id,enabled,schemaReady:ready,schedulerReady,storageReady,graceDays:7,policyVersion:DELETION_POLICY_VERSION,confirmationMethod:googleOnly?'google_reauth':'password',provider:socialProvider,recentGoogleAuth});
  if(path!=='/api/account/deletion/request'||request.method!=='POST')fail(405,'طريقة غير مسموحة');
  if(!enabled)fail(503,'حذف الحساب غير مفعّل حتى اكتمال الجداول وتشغيل التنظيف التلقائي؛ لم يُسجل طلب حذف.');
  await limit(request,env,'account-deletion-account',3,3600000,user.id);await limit(request,env,'account-deletion-ip',6,3600000);
@@ -62,7 +62,7 @@ export async function handleAccountDeletion(request,env,h){
  if(data.acceptDeletionPolicy!==true||data.policyVersion!==DELETION_POLICY_VERSION||data.confirmation!=='حذف')fail(428,'اقرأ شروط حذف الحساب ووافق عليها، ثم اكتب كلمة حذف للتأكيد.');
  if(data.accountId!==undefined&&data.accountId!==user.id)fail(403,'لا يمكنك طلب حذف حساب آخر');
  if(typeof data.requestId!=='string'||!/^[a-f0-9]{32}$/.test(data.requestId))fail(400,'مفتاح طلب غير صالح');
- if(googleOnly){if(!recentGoogleAuth)fail(401,'أعد تسجيل الدخول بنجاح عبر Google من نفس الحساب أولًا؛ يلزم تأكيد حديث خلال عشر دقائق.');}
+ if(googleOnly){if(!recentGoogleAuth)fail(401,'أعد تسجيل الدخول بنجاح عبر '+(socialProvider==='facebook'?'Facebook':'Google')+' من نفس الحساب أولًا؛ يلزم تأكيد حديث خلال عشر دقائق.');}
  else{if(typeof data.password!=='string'||!data.password||data.password.length>200||!equal(await passwordHash(data.password,user.password_salt),user.password_hash))fail(401,'كلمة المرور الحالية غير صحيحة؛ لم يُسجل طلب حذف.');}
  const now=Date.now(),due=now+DELETION_GRACE_MS;
  await env.DB.batch([

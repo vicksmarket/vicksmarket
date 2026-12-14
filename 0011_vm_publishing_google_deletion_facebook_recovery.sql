@@ -1,0 +1,26 @@
+-- Additive only (IF NOT EXISTS). Already applied to production D1 `vicks_market` on 2026-12; kept here for new environments.
+CREATE TABLE IF NOT EXISTS vm_publications (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK(kind IN ('product','story')), mall_id TEXT, data TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(data)), revision INTEGER NOT NULL DEFAULT 1, deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1)), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, expires_at INTEGER);
+CREATE INDEX IF NOT EXISTS vm_publications_account ON vm_publications(account_id, deleted, created_at DESC);
+CREATE INDEX IF NOT EXISTS vm_publications_feed ON vm_publications(kind, deleted, expires_at, created_at DESC);
+CREATE TABLE IF NOT EXISTS vm_media (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, object_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, content_type TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes >= 0), created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS vm_media_account ON vm_media(account_id);
+CREATE TABLE IF NOT EXISTS vm_publication_assets (publication_id TEXT NOT NULL REFERENCES vm_publications(id) ON DELETE CASCADE, media_id TEXT NOT NULL REFERENCES vm_media(id) ON DELETE CASCADE, PRIMARY KEY(publication_id, media_id));
+CREATE INDEX IF NOT EXISTS vm_publication_assets_media ON vm_publication_assets(media_id);
+CREATE TABLE IF NOT EXISTS vm_publish_operations (account_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, request_id TEXT NOT NULL, publication_id TEXT NOT NULL, fingerprint TEXT NOT NULL, cost INTEGER NOT NULL DEFAULT 0, applied INTEGER NOT NULL DEFAULT 0 CHECK(applied IN (0,1)), created_at INTEGER NOT NULL, PRIMARY KEY(account_id, request_id));
+CREATE TABLE IF NOT EXISTS vm_product_ratings (product_id TEXT NOT NULL REFERENCES vm_publications(id) ON DELETE CASCADE, account_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5), updated_at INTEGER NOT NULL, PRIMARY KEY(product_id, account_id));
+CREATE TABLE IF NOT EXISTS vm_google_identities (subject TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS vm_google_identities_account ON vm_google_identities(account_id);
+CREATE TABLE IF NOT EXISTS vm_google_oauth (state_hash TEXT PRIMARY KEY, nonce TEXT NOT NULL, verifier TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS vm_google_oauth_expiry ON vm_google_oauth(expires_at);
+CREATE TABLE IF NOT EXISTS vm_account_deletions (account_id TEXT PRIMARY KEY REFERENCES vm_accounts(id) ON DELETE CASCADE, request_id TEXT NOT NULL, requested_at INTEGER NOT NULL, due_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', policy_version TEXT NOT NULL, accepted_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS vm_account_deletions_due ON vm_account_deletions(status, due_at);
+CREATE TABLE IF NOT EXISTS vm_deletion_reauth (session_hash TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS vm_deletion_reauth_lookup ON vm_deletion_reauth(session_hash, account_id, expires_at);
+CREATE TABLE IF NOT EXISTS vm_deletion_media_jobs (object_key TEXT PRIMARY KEY, created_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_attempt_at INTEGER);
+CREATE TABLE IF NOT EXISTS vm_deletion_maintenance (id INTEGER PRIMARY KEY CHECK(id = 1), last_success_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS vm_facebook_identities (subject TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS vm_facebook_identities_account ON vm_facebook_identities(account_id);
+CREATE TABLE IF NOT EXISTS vm_facebook_oauth (state_hash TEXT PRIMARY KEY, nonce TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS vm_facebook_oauth_expiry ON vm_facebook_oauth(expires_at);
+CREATE TABLE IF NOT EXISTS vm_recovery_challenges (account_id TEXT PRIMARY KEY REFERENCES vm_accounts(id) ON DELETE CASCADE, code_hash TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS vm_recovery_challenges_expiry ON vm_recovery_challenges(expires_at);

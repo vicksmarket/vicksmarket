@@ -76,7 +76,7 @@ export async function handlePublishing(request,env,h){
   if(raw){const m=raw.match(/^(\d{1,16}):([a-f0-9]{32})$/);if(!m)fail(400,'مؤشر غير صحيح');time=Number(m[1]);id=m[2];}
   const found=await rows(db.prepare(`SELECT p.* FROM vm_publications p JOIN vm_accounts a ON a.id=p.account_id WHERE ${active} AND a.role='merchant' AND p.kind=? AND (p.created_at<? OR (p.created_at=? AND p.id<?)) ORDER BY p.created_at DESC,p.id DESC LIMIT 31`).bind(now,kind,time,time,id));
   const more=found.length>30,page=found.slice(0,30),data=await dtoMany(page),last=page.at(-1);
-  return json({ok:true,enabled:true,items:data,nextCursor:more?last.created_at+':'+last.id:null});
+  return json({ok:true,enabled:true,items:data,nextCursor:more?last.created_at+':'+last.id:null},200,{'Cache-Control':'public, max-age=30, s-maxage=60'});
  }
  if(path==='/api/merchant/publications'&&method==='GET'){
   const user=await merchant();const data=await rows(db.prepare('SELECT * FROM vm_publications WHERE account_id=? AND deleted=0 ORDER BY created_at DESC LIMIT 500').bind(user.id));
@@ -125,7 +125,7 @@ export async function handlePublishing(request,env,h){
   if(!env.MEDIA?.get)fail(503,'تخزين الملفات غير مربوط');const a=await db.prepare('SELECT * FROM vm_media WHERE id=?').bind(mediaMatch[1]).first();if(!a)fail(404,'الملف غير موجود');
   const publicUse=await db.prepare(`SELECT 1 AS found FROM vm_publication_assets r JOIN vm_publications p ON p.id=r.publication_id JOIN vm_accounts u ON u.id=p.account_id WHERE r.media_id=? AND ${active} AND u.role='merchant' LIMIT 1`).bind(a.id,now).first();
   if(!publicUse){const user=await session(request,env);if(user.id!==a.account_id)fail(404,'الملف غير متاح');}
-  const headers={'Content-Type':a.content_type,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Cache-Control':'no-store','Accept-Ranges':'bytes','Content-Disposition':'inline'};
+  const headers={'Content-Type':a.content_type,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Cache-Control':publicUse?'public, max-age=300, s-maxage=300':'private, no-store','Accept-Ranges':'bytes','Content-Disposition':'inline'};
   const range=request.headers.get('range');let start=0,end=a.bytes-1,status=200;
   if(range){const m=range.match(/^bytes=(\d+)-(\d*)$/);if(!m)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+a.bytes}});start=Number(m[1]);end=m[2]?Math.min(Number(m[2]),end):end;if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end||start>=a.bytes)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+a.bytes}});status=206;headers['Content-Range']=`bytes ${start}-${end}/${a.bytes}`;}
   headers['Content-Length']=String(end-start+1);if(method==='HEAD')return new Response(null,{status,headers});

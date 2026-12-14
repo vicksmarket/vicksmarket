@@ -21,5 +21,9 @@
   "ai": {
     "binding": "AI"
   },
+  // Cron: account-deletion (7 days) + community cleanup run from scheduled() in worker.js
+  "triggers": { "crons": ["17 */6 * * *"] },
+  // After enabling R2 in the dashboard and creating the bucket, uncomment:
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "vicksmarket-media" }],
   "keep_vars": true
 }

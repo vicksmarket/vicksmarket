@@ -14,7 +14,7 @@ const MAX_BODY_BYTES = 256 * 1024;
 const encoder = new TextEncoder();
 
 class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, retryAfter) { super(message); this.status = status; if (retryAfter) this.retryAfter = retryAfter; }
 }
 function json(data, status = 200, extra = {}) {
   return new Response(JSON.stringify(data), {
@@ -80,15 +80,23 @@ function checkOrigin(request) {
 function requireDatabase(env) {
   if (!env.DB || typeof env.DB.prepare !== 'function') throw new HttpError(503, 'ربط قاعدة البيانات DB غير متاح');
 }
+const blockedKeys = new Map();
+function tooMany(ms) { return new HttpError(429, 'محاولات كثيرة، حاول لاحقاً', Math.max(1, Math.ceil(ms / 1000))); }
 async function limit(request, env, scope, max, windowMs, identity) {
   const key = await digest(`${scope}:${identity || request.headers.get('cf-connecting-ip') || 'unknown'}`);
   const now = Date.now();
+  const until = blockedKeys.get(key);
+  if (until && until > now) throw tooMany(until - now); // blocked keys never touch D1 again until the window ends
+  if (blockedKeys.size > 5000) for (const [k, v] of blockedKeys) if (v <= now) blockedKeys.delete(k);
   const row = await env.DB.prepare(`INSERT INTO vm_rate_limits(key,hits,reset_at) VALUES(?,1,?)
     ON CONFLICT(key) DO UPDATE SET
       hits=CASE WHEN reset_at<=? THEN 1 ELSE hits+1 END,
       reset_at=CASE WHEN reset_at<=? THEN excluded.reset_at ELSE reset_at END
     RETURNING hits,reset_at`).bind(key, now + windowMs, now, now).first();
-  if (!row || row.hits > max) throw new HttpError(429, 'محاولات كثيرة، حاول لاحقاً');
+  if (!row || row.hits > max) {
+    if (row) blockedKeys.set(key, row.reset_at);
+    throw tooMany(row ? row.reset_at - now : windowMs);
+  }
 }
 function publicAccount(row) {
   return { id: row.id, email: row.email, storeName: row.store_name, phone: row.phone, country: row.country, role: row.role };
@@ -117,7 +125,7 @@ async function createSession(user, request, env) {
   const values=[tokenHash,now+SESSION_MS,user.id];if(hasLifecycle)values.push(user.id);
   statements.push(env.DB.prepare('INSERT INTO vm_sessions(token_hash,account_id,expires_at) SELECT ?,id,? FROM vm_accounts WHERE id=?'+guard).bind(...values));
   if(oldToken)statements.push(env.DB.prepare('DELETE FROM vm_sessions WHERE token_hash=?').bind(await digest(oldToken)));
-  if(hasLifecycle&&user.password_hash==='!google-only'&&new URL(request.url).pathname===GOOGLE_CALLBACK)statements.push(env.DB.prepare('INSERT INTO vm_deletion_reauth(session_hash,account_id,expires_at) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM vm_sessions WHERE token_hash=?)').bind(tokenHash,user.id,now+10*60*1000,tokenHash));
+  if(hasLifecycle&&((user.password_hash==='!google-only'&&new URL(request.url).pathname===GOOGLE_CALLBACK)||(user.password_hash==='!facebook-only'&&new URL(request.url).pathname==='/api/auth/facebook/callback')))statements.push(env.DB.prepare('INSERT INTO vm_deletion_reauth(session_hash,account_id,expires_at) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM vm_sessions WHERE token_hash=?)').bind(tokenHash,user.id,now+10*60*1000,tokenHash));
   const result=await env.DB.batch(statements);
   if(!result[sessionIndex]?.meta?.changes)throw new HttpError(410,'الحساب غير متاح أو انتهت مهلة استرجاعه.');
   const deletionCancelled=cancelIndex>=0&&result[cancelIndex].results.length>0;
@@ -215,11 +223,164 @@ async function googleAccount(identity, env, acceptedLegal=false) {
   }
   return user;
 }
+const FACEBOOK_COOKIE = "__Host-vm_facebook";
+const FACEBOOK_CALLBACK = "/api/auth/facebook/callback";
+
+function facebookCookie(value = "") {
+  return `${FACEBOOK_COOKIE}=${value}; Path=/; Max-Age=${value ? 600 : 0}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function facebookConfig(request, env) {
+  const appId = env.FACEBOOK_APP_ID;
+  const secret = env.FACEBOOK_APP_SECRET;
+  const redirectUri = env.FACEBOOK_REDIRECT_URI;
+  if (typeof appId !== "string" || !/^\d{6,20}$/.test(appId) || typeof secret !== "string" || !secret.trim() || typeof redirectUri !== "string") {
+    throw new HttpError(503, "إعدادات Facebook غير مكتملة");
+  }
+  if (redirectUri !== new URL(request.url).origin + FACEBOOK_CALLBACK || !redirectUri.startsWith("https://")) {
+    throw new HttpError(503, "رابط رجوع Facebook لا يطابق عنوان هذا الموقع");
+  }
+  return { appId, secret, redirectUri };
+}
+
+async function facebookAccount(identity, env, acceptedLegal = false) {
+  const linked = await env.DB.prepare(
+    "SELECT a.* FROM vm_facebook_identities f JOIN vm_accounts a ON a.id=f.account_id WHERE f.subject=?"
+  ).bind(identity.id).first();
+  if (linked) {
+    if (linked.role !== "merchant") throw new HttpError(403, "حساب المالك يتطلب طريقة دخوله الخاصة");
+    return linked;
+  }
+  const existing = await env.DB.prepare("SELECT id FROM vm_accounts WHERE email=?").bind(identity.email).first();
+  if (existing) throw new HttpError(409, "البريد مسجل بالفعل؛ استخدم طريقة الدخول الأصلية. الربط التلقائي متوقف لحماية الحساب.");
+  if (!acceptedLegal) throw new HttpError(428, "الموافقة على الشروط والسياسة مطلوبة لإنشاء حساب جديد");
+  const consent = legalConsent({ privacyAccepted: true, legalVersion: LEGAL_VERSION }, "facebook");
+  const user = {
+    id: String(1000000000n + BigInt("0x" + randomHex(8)) % 9000000000n),
+    email: identity.email,
+    store_name: "متجر فيكس ماركت",
+    phone: "",
+    country: "",
+    role: "merchant",
+    points: 0
+  };
+  try {
+    await env.DB.batch([
+      // قيمة ليست hex فلا يمكن أن تطابق أي كلمة مرور؛ الحساب بلا كلمة مرور.
+      env.DB.prepare("INSERT INTO vm_accounts(id,email,password_hash,password_salt,store_name,created_at) VALUES(?,?,?,?,?,?)")
+        .bind(user.id, user.email, "!facebook-only", randomHex(16), user.store_name, Date.now()),
+      env.DB.prepare("INSERT INTO vm_merchant_state(account_id,data,updated_at) VALUES(?,?,?)")
+        .bind(user.id, JSON.stringify({ legalConsent: consent }), Date.now()),
+      env.DB.prepare("INSERT INTO vm_facebook_identities(subject,account_id,created_at) VALUES(?,?,?)")
+        .bind(identity.id, user.id, Date.now())
+    ]);
+  } catch (error) {
+    if (!/unique constraint/i.test(String(error))) throw error;
+    const raced = await env.DB.prepare(
+      "SELECT a.* FROM vm_facebook_identities f JOIN vm_accounts a ON a.id=f.account_id WHERE f.subject=?"
+    ).bind(identity.id).first();
+    if (!raced || raced.role !== "merchant") throw new HttpError(409, "تعذر إنشاء الحساب؛ استخدم طريقة الدخول الأصلية");
+    return raced;
+  }
+  return user;
+}
+
+async function handleFacebook(request, env, ctx = {}) {
+  const url2 = new URL(request.url);
+
+  // ---- بداية الدخول: تحويل المستخدم لصفحة موافقة Facebook ----
+  if (url2.pathname === "/api/auth/facebook/start") {
+    checkOrigin(request);
+    let config2;
+    try { config2 = facebookConfig(request, env); } catch (error) { if (error instanceof HttpError && error.status === 503) return redirect("/?vm_google_error=facebook_not_configured", [facebookCookie()]); throw error; }
+    await limit(request, env, "facebook-start", 10, 9e5);
+    const state = randomHex();
+    const accepted = url2.searchParams.get("privacyAccepted") === "1" && url2.searchParams.get("legalVersion") === LEGAL_VERSION;
+    const nonce = randomHex() + (accepted ? ".legal-" + LEGAL_VERSION : "");
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM vm_facebook_oauth WHERE expires_at<=?").bind(Date.now()),
+      env.DB.prepare("INSERT INTO vm_facebook_oauth(state_hash,nonce,expires_at) VALUES(?,?,?)")
+        .bind(await digest(state), nonce, Date.now() + GOOGLE_TTL_MS)
+    ]);
+    const target = new URL("https://www.facebook.com/dialog/oauth");
+    target.search = new URLSearchParams({
+      client_id: config2.appId,
+      redirect_uri: config2.redirectUri,
+      response_type: "code",
+      scope: "email",
+      state
+    }).toString();
+    return redirect(target.toString(), [facebookCookie(state)]);
+  }
+
+  // ---- الرجوع من Facebook ----
+  try {
+    const config2 = facebookConfig(request, env);
+    const state = url2.searchParams.get("state");
+    const cookie = request.headers.get("cookie")?.match(/(?:^|;\s*)__Host-vm_facebook=([a-f0-9]{64})(?:;|$)/)?.[1];
+    if (typeof state !== "string" || !/^[a-f0-9]{64}$/.test(state) || !cookie || !equal(state, cookie)) {
+      throw new HttpError(400, "حالة Facebook غير صالحة");
+    }
+    const pending = await env.DB.prepare(
+      "DELETE FROM vm_facebook_oauth WHERE state_hash=? AND expires_at>? RETURNING nonce"
+    ).bind(await digest(state), Date.now()).first();
+    if (!pending) throw new HttpError(400, "انتهت محاولة Facebook أو استُخدمت بالفعل");
+    if (url2.searchParams.has("error")) return redirect("/?vm_google_error=cancelled", [facebookCookie()]);
+    const code = url2.searchParams.get("code");
+    if (!code || code.length > 4096) throw new HttpError(400, "رمز Facebook غير صالح");
+
+    const tokens = await providerJson("https://graph.facebook.com/oauth/access_token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: config2.appId,
+        client_secret: config2.secret,
+        redirect_uri: config2.redirectUri,
+        code
+      }).toString()
+    });
+    if (typeof tokens.access_token !== "string" || tokens.access_token.length > 4096) throw new Error("Invalid token");
+
+    const me = await providerJson("https://graph.facebook.com/me?fields=id,email", {
+      headers: { Authorization: "Bearer " + tokens.access_token }
+    });
+    if (typeof me.id !== "string" || !/^\d{5,30}$/.test(me.id)) throw new Error("Invalid profile");
+    if (typeof me.email !== "string") throw new Error("Email permission missing");
+    const identity = { id: me.id, email: emailValue(me.email) };
+
+    const user = await facebookAccount(identity, env, pending.nonce.endsWith(".legal-" + LEGAL_VERSION));
+    const signedIn = await createSession(user, request, env);
+    queueMerchantLoginNotice(user, request, env, ctx);
+    const signedResult = await signedIn.clone().json();
+    // نستخدم نفس علامات Google عشان الواجهة الحالية تتعرف عليها بدون تعديل
+    return redirect(
+      "/?vm_google=success" + (signedResult.deletionCancelled ? "&vm_restored=1" : ""),
+      [signedIn.headers.get("Set-Cookie"), facebookCookie()]
+    );
+  } catch (error) {
+    return redirect(
+      "/?vm_google_error=" + (
+        error instanceof HttpError && error.status === 409 ? "existing_account" :
+        error instanceof HttpError && error.status === 428 ? "legal_required" :
+        error instanceof HttpError && error.status === 410 ? "account_deleted" : "failed"
+      ),
+      [facebookCookie()]
+    );
+  }
+}
+
+
+
+function ownerTrigger(env, value) {
+  const secret = env.OWNER_BOOTSTRAP_TRIGGER; // Secret, 12+ chars; never stored in the repo
+  return typeof secret === 'string' && secret.length >= 12 && typeof value === 'string' && equal(value, secret);
+}
 async function handleGoogle(request, env, ctx = {}) {
   const url = new URL(request.url);
   if (url.pathname === '/api/auth/google/start') {
     checkOrigin(request);
-    const config = googleConfig(request, env);
+    let config;
+    try { config = googleConfig(request, env); } catch (error) { if (error instanceof HttpError && error.status === 503) return redirect('/?vm_google_error=google_not_configured', [googleCookie()]); throw error; }
     await limit(request, env, 'google-start', 10, 900000);
     const state = randomHex(); const accepted=url.searchParams.get('privacyAccepted')==='1'&&url.searchParams.get('legalVersion')===LEGAL_VERSION; const nonce = randomHex()+(accepted?'.legal-'+LEGAL_VERSION:''); const verifier = randomHex();
     await env.DB.batch([
@@ -345,7 +506,7 @@ async function ownerSetupRoute(request, env) {
   // Strict origin is required, in addition to the normal same-origin write checks.
   if (request.headers.get('origin') !== env.OWNER_BOOTSTRAP_ORIGIN) throw new HttpError(403, 'مصدر طلب التهيئة غير مسموح');
   const data = await body(request);
-  if (data.trigger !== 'momMOM2023#' || data.patternComplete !== true) throw new HttpError(400, 'أكمل طلب التهيئة');
+  if (!ownerTrigger(env, data.trigger) || data.patternComplete !== true) throw new HttpError(400, 'أكمل طلب التهيئة');
   telegramSettings(env);
   await limit(request, env, 'owner-bootstrap', 3, 3600000);
   const eventId = 'SETUP-' + randomHex(8);
@@ -553,9 +714,9 @@ function mailProviders(env){
     return false;
   });
 }
-async function deliverVerificationEmail(user,code,challengeId,env){
-  const subject='رمز تأكيد بريدك في Vicks Market';
-  const message='رمز تأكيد بريدك: '+code+'\nصالح لمدة 10 دقائق. لا تشاركه مع أي شخص. إذا لم تطلبه فتجاهل الرسالة.';
+async function deliverVerificationEmail(user,code,challengeId,env,recovery=false){
+  const subject=recovery?'رمز استعادة كلمة المرور في Vicks Market':'رمز تأكيد بريدك في Vicks Market';
+  const message=(recovery?'رمز استعادة كلمة المرور: ':'رمز تأكيد بريدك: ')+code+'\nصالح لمدة 10 دقائق. لا تشاركه مع أي شخص. إذا لم تطلبه فتجاهل الرسالة.';
   const providers=mailProviders(env);
   for(const provider of providers){
     let url,headers={'Content-Type':'application/json'},payload;
@@ -701,7 +862,7 @@ export async function handleApi(request, env, ctx = {}) {
   if (pathname === '/api/pattern-alert') {
     return json({ ok: false, error: 'تم إيقاف إرسال نمط الدخول. لا تُرسل بيانات التحقق إلى Telegram.' }, 410);
   }
-  if(pathname==='/api/legal/config'&&request.method==='GET')return json({ok:true,version:LEGAL_VERSION,privacyUrl:'/?legal=privacy',termsUrl:'/?legal=terms',draft:true});
+  if(pathname==='/api/legal/config'&&request.method==='GET')return json({ok:true,version:LEGAL_VERSION,privacyUrl:'/?legal=privacy',termsUrl:'/?legal=terms',draft:!env.PRIVACY_CONTACT_EMAIL,contactEmail:env.PRIVACY_CONTACT_EMAIL||null});
   requireDatabase(env);
   if (pathname === '/api/catalog' || pathname.startsWith('/api/publishing/') || pathname.startsWith('/api/media/') || pathname === '/api/merchant/publications' || pathname.startsWith('/api/merchant/publications/') || /^\/api\/products\/[a-f0-9]{32}(?:\/rating)?$/.test(pathname)) {
     return handlePublishing(request,env,{HttpError,json,body,text,session,limit,randomHex,digest,readState});
@@ -737,6 +898,9 @@ export async function handleApi(request, env, ctx = {}) {
   if(pathname==='/api/owner/bootstrap/diagnostic')return ownerBootstrapDiagnostic(request,env);
   if (pathname === '/api/owner/bootstrap' || pathname === '/api/owner/bootstrap/status') return ownerSetupRoute(request, env);
   if ((pathname === '/api/auth/google/start' || pathname === GOOGLE_CALLBACK) && request.method === 'GET') return handleGoogle(request, env, ctx);
+  if ((pathname === '/api/auth/facebook/start' || pathname === FACEBOOK_CALLBACK) && request.method === 'GET') return handleFacebook(request, env, ctx);
+  if (['/api/auth/social/facebook', '/api/auth/social/facebook/start'].includes(pathname) && request.method === 'GET') return handleFacebook(new Request(new URL('/api/auth/facebook/start' + new URL(request.url).search, request.url), request), env, ctx);
+  if (['/api/auth/social/google', '/api/auth/social/google/start'].includes(pathname) && request.method === 'GET') return handleGoogle(new Request(new URL('/api/auth/google/start' + new URL(request.url).search, request.url), request), env, ctx);
   if (pathname === '/api/auth/signup' && request.method === 'POST') {
     await limit(request, env, 'signup', 5, 3600000);
     const data = await body(request);
@@ -836,25 +1000,61 @@ export async function handleApi(request, env, ctx = {}) {
     return json({ ok: false, verified: false, error: 'الأسعار والدفع ومنح المزايا لم تُضبط على الخادم بعد؛ لم يتم خصم أو إضافة أي رصيد.' }, 503);
   }
   if (pathname === '/api/ai/chat' && request.method === 'POST') {
-    await session(request, env); await limit(request, env, 'ai', 20, 3600000);
+    // Open to everyone (no login). Abuse is bounded by same-origin checks + a per-IP hourly limit.
+    checkOrigin(request); await limit(request, env, 'ai', 30, 3600000);
     if (!env.AI?.run) throw new HttpError(503, 'خدمة AI غير مربوطة');
     const data = await body(request);
     if (data.image) throw new HttpError(501, 'تحليل الصور غير مهيأ');
     const prompt = text(data.prompt, 'prompt', 2000, 1);
-    const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', { messages: [{ role: 'user', content: prompt }], max_tokens: 400 });
+    const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', { messages: [{ role: 'system', content: 'أنت Vicks AI مساعد متجر فيكس ماركت. أجب بالعربية بإيجاز ووضوح ولباقة، وساعد المستخدم في البحث عن المنتجات والعروض والتواصل مع التجار. لا تذكر معلومات دفع أو بيانات خاصة ولا تدّعِ أنك نفّذت طلبًا أو شراءً.' }, { role: 'user', content: prompt }], max_tokens: 400 });
     if (typeof result?.response !== 'string') throw new HttpError(502, 'تعذر الحصول على رد من AI');
     return json({ ok: true, text: result.response });
   }
   if (pathname === '/api/search/visual') return json({ ok: false, error: 'البحث بالصور غير مهيأ' }, 501);
-  // Prepared only: successful anti-bot proof NEVER means a reset email was sent.
+  if (pathname === '/api/owner/gate' && request.method === 'POST') {
+    checkOrigin(request);
+    await limit(request, env, 'owner-gate', 8, 600000);
+    const data = await body(request);
+    return json({ ok: ownerTrigger(env, String(data.value ?? '').trim()) });
+  }
   if (pathname === '/api/auth/recovery/request' && request.method === 'POST') {
-    await limit(request,env,'recovery-request',5,3600000);
-    if (env.TURNSTILE_ENABLED === 'true') {
-      const data = await body(request);
-      emailValue(data.email);
-      await checkAuthTurnstile(request,data,env,'recovery');
-    }
-    return json({ok:false,code:'RECOVERY_NOT_CONFIGURED',error:'خدمة استعادة كلمة المرور غير مفعّلة بعد؛ لم يتم إرسال رمز أو تغيير كلمة المرور.'},501);
+    await limit(request, env, 'recovery-request', 5, 3600000);
+    const data = await body(request);
+    const email = emailValue(data.email);
+    if (env.TURNSTILE_ENABLED === 'true') await checkAuthTurnstile(request, data, env, 'recovery');
+    await limit(request, env, 'recovery-email', 3, 3600000, email);
+    if (!mailProviders(env).length) throw new HttpError(503, 'خدمة البريد غير مهيأة؛ لم يتم إرسال رمز.');
+    const reply = () => json({ ok: true, expiresInSeconds: 600, resendAfterSeconds: 45, message: 'إذا كان البريد مسجلاً فقد أُرسل رمز التحقق.' });
+    const account = await env.DB.prepare("SELECT id,email,password_hash FROM vm_accounts WHERE email=? AND role='merchant'").bind(email).first();
+    if (!account || String(account.password_hash).startsWith('!')) return reply();
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0');
+    const hash = await emailCodeHash(env, 'recovery:' + account.id, code);
+    await env.DB.prepare('INSERT INTO vm_recovery_challenges(account_id,code_hash,attempts,expires_at,created_at) VALUES(?,?,0,?,?) ON CONFLICT(account_id) DO UPDATE SET code_hash=excluded.code_hash,attempts=0,expires_at=excluded.expires_at,created_at=excluded.created_at').bind(account.id, hash, Date.now() + 600000, Date.now()).run();
+    const delivery = await deliverVerificationEmail(account, code, 'recovery-' + randomHex(8), env, true);
+    if (delivery.status === 'failed') { await env.DB.prepare('DELETE FROM vm_recovery_challenges WHERE account_id=?').bind(account.id).run(); throw new HttpError(502, 'تعذر إرسال رمز الاستعادة الآن'); }
+    return reply();
+  }
+  if (['/api/auth/recovery/confirm', '/api/auth/recovery/verify', '/api/auth/recovery/reset'].includes(pathname) && request.method === 'POST') {
+    await limit(request, env, 'recovery-confirm', 10, 3600000);
+    const data = await body(request);
+    const email = emailValue(data.email);
+    await limit(request, env, 'recovery-confirm-email', 6, 3600000, email);
+    const code = String(data.code ?? data.otp ?? '');
+    const next = passwordValue(data.password ?? data.newPassword, 8);
+    const bad = () => { throw new HttpError(400, 'الرمز غير صحيح أو منتهي'); };
+    if (!/^\d{4}$/.test(code)) bad();
+    const account = await env.DB.prepare("SELECT id,password_hash FROM vm_accounts WHERE email=? AND role='merchant'").bind(email).first();
+    if (!account || String(account.password_hash).startsWith('!')) bad();
+    const ch = await env.DB.prepare('UPDATE vm_recovery_challenges SET attempts=attempts+1 WHERE account_id=? AND expires_at>? AND attempts<5 RETURNING code_hash').bind(account.id, Date.now()).first();
+    if (!ch) bad();
+    if (!equal(await emailCodeHash(env, 'recovery:' + account.id, code), ch.code_hash)) bad();
+    const salt = randomHex(16);
+    await env.DB.batch([
+      env.DB.prepare('UPDATE vm_accounts SET password_hash=?,password_salt=? WHERE id=?').bind(await passwordHash(next, salt), salt, account.id),
+      env.DB.prepare('DELETE FROM vm_sessions WHERE account_id=?').bind(account.id),
+      env.DB.prepare('DELETE FROM vm_recovery_challenges WHERE account_id=?').bind(account.id)
+    ]);
+    return json({ ok: true, message: 'تم تغيير كلمة المرور؛ سجّل الدخول بها.' });
   }
   if (pathname.startsWith('/api/auth/recovery') || pathname.startsWith('/api/auth/social')) return json({ ok: false, error: 'خدمة البريد أو تسجيل الدخول الاجتماعي غير مهيأة؛ لم يتم تنفيذ العملية.' }, 501);
   return json({ ok: false, error: 'المسار غير موجود' }, 404);
@@ -867,7 +1067,7 @@ export default {
     if (path === '/api' || path.startsWith('/api/')) {
       try { return await handleApi(request, env, ctx); }
       catch (error) {
-        if (error instanceof HttpError) return json({ ok: false, error: error.message, message: error.message }, error.status);
+        if (error instanceof HttpError) return json({ ok: false, error: error.message, message: error.message }, error.status, error.retryAfter ? { 'Retry-After': String(error.retryAfter) } : {});
         // No SQL, secrets, password hashes or provider responses in client errors/logs.
         console.error('Vicks API failed; check D1 binding and migration status.');
         return json({ ok: false, error: 'تعذر تنفيذ الطلب. تحقق من ربط DB وتطبيق ملفات الجداول.' }, 503);
