@@ -22,3 +22,11 @@ Google/Facebook (كلهم لازم يكتملوا): GOOGLE_CLIENT_ID + GOOGLE_CL
 Secrets: OWNER_BOOTSTRAP_TRIGGER (12+ حرف)، TURNSTILE_SITE_KEY/SECRET_KEY، GOOGLE_CLIENT_ID، FACEBOOK_APP_SECRET، EMAIL_VERIFICATION_PEPPER (32+)، BREVO_SENDER_EMAIL أو RESEND_FROM_EMAIL؛ حوّل OWNER_TELEGRAM_DIAGNOSTIC_KEY إلى Secret.
 فيسبوك (Live): في Data Deletion Instructions URL ضع `https://<موقعك>/?legal=privacy`، وفي Valid OAuth Redirect URIs رابط `/api/auth/facebook/callback`.
 R2: فعّل الخدمة، أنشئ Bucket، فك التعليق عن `r2_buckets` في wrangler.jsonc. احذف: DEEPSEEK_API_KEY، ZAPIER_WEBHOOK_URL، TELEGRAM_TOKEN.
+
+## الربط والتهيئة التلقائية (DB + vicks_storage)
+- أسماء الـ Bindings المعتمدة: `DB` (D1: vicks_market) و `vicks_storage` (KV). اختياري: `MEDIA` (R2) ويأخذ الأولوية لو وُجد، و `AI` للمساعد.
+- أول طلب API يشغّل `schema.js`: ينشئ الجداول الناقصة فقط (`CREATE ... IF NOT EXISTS`)، ويضيف الأعمدة الناقصة القابلة للإفراغ، ويسجّل النسخة في `vm_schema_meta`. لا يحذف ولا يعدّل بيانات. لإيقافه: `AUTO_MIGRATE=false`.
+- بيانات تجريبية (6 منتجات + حساب لا يمكن الدخول به) تُضاف فقط لو لا يوجد أي تاجر ولا أي منشور. تختفي تلقائيًا عند أول منشور حقيقي. لإيقافها: `SEED_DEMO_DATA=false`.
+- الفحص: افتح `/api/system/status` (أو `?deep=1` لاختبار كتابة/قراءة KV). يعرض حالة كل Binding برسالة عربية محددة. `/api/health` يتحقق من الجداول.
+- حد KV: 25 ميجابايت للملف الواحد (يُضبط حد الفيديو تلقائيًا). للملفات الأكبر اربط R2 باسم `MEDIA`.
+- تنبيه: النشر من GitHub يستبدل الـ Bindings المضافة من اللوحة فقط؛ ضع `kv_namespaces` في `wrangler.jsonc` بالـ ID الحقيقي.

@@ -23,7 +23,13 @@
   },
   // Cron: account-deletion (7 days) + community cleanup run from scheduled() in worker.js
   "triggers": { "crons": ["17 */6 * * *"] },
-  // After enabling R2 in the dashboard and creating the bucket, uncomment:
+  // KV storage for uploaded media (images/audio/video up to 25 MiB each). The binding name MUST be exactly "vicks_storage".
+  // 1) Cloudflare -> Storage & Databases -> KV -> open your namespace and copy its ID.
+  // 2) Replace PASTE_KV_NAMESPACE_ID_HERE below and remove the "//" at the start of the line, then commit.
+  // Keep this line in the file: a deploy from this config replaces bindings that were added only in the dashboard.
+  // "kv_namespaces": [{ "binding": "vicks_storage", "id": "PASTE_KV_NAMESPACE_ID_HERE" }],
+  // Optional alternative to KV (R2 has no 25 MiB limit). If both exist, R2 (MEDIA) is used:
   // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "vicksmarket-media" }],
+  "observability": { "enabled": true },
   "keep_vars": true
 }

@@ -19,7 +19,7 @@ const wrap=(sql)=>{const st=db.prepare(sql);let args=[];const o={bind(...a){args
 const DB={prepare:wrap,async batch(list){return list.map(s=>s._exec());}};
 let mails=[];
 globalThis.fetch=async(url,opt)=>{mails.push(JSON.parse(opt.body));return new Response('{}',{status:201});};
-const env={DB,ASSETS:{fetch:()=>new Response('x')},EMAIL_VERIFICATION_PEPPER:'p'.repeat(40),BREVO_API_KEY:'k',BREVO_SENDER_EMAIL:'s@x.io',PUBLIC_PUBLISHING_ENABLED:'true'};
+const env={DB,AUTO_MIGRATE:'false',ASSETS:{fetch:()=>new Response('x')},EMAIL_VERIFICATION_PEPPER:'p'.repeat(40),BREVO_API_KEY:'k',BREVO_SENDER_EMAIL:'s@x.io',PUBLIC_PUBLISHING_ENABLED:'true'};
 const call=async(path,{method='GET',json,ip='1.1.1.1',headers={}}={})=>{
   const h={'cf-connecting-ip':ip,origin:'https://t.test',...headers};
   if(json)h['content-type']='application/json';
