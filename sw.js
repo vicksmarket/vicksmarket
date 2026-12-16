@@ -1,7 +1,7 @@
 /* Vicks Market service worker — shell caching + offline fallback.
    Same-origin GET only. /api/* is never touched (accounts, publishing, OAuth stay live). */
-const VERSION = 'vm-shell-v3';
-const SHELL = ['/', '/app.css', '/platform-client.js', '/store-pro.js', '/guard.js', '/manifest.webmanifest', '/app-icon-192.png', '/app-icon-512.png', '/apple-touch-icon.png'];
+const VERSION = 'vm-shell-v4';
+const SHELL = ['/', '/app.css', '/platform-client.js', '/store-pro.js', '/guard.js', '/moderation.js', '/manifest.webmanifest', '/app-icon-192.png', '/app-icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

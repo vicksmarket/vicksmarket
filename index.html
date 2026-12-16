@@ -3367,55 +3367,56 @@
       </div>
 
       <div id="complaints-page-scroll" class="flex-1 overflow-y-auto bg-slate-50/60 dark:bg-slate-950/30">
-        <!-- Composer: public (no merchant data) or private to admin -->
+        <!-- Composer: public (no ID field) or private to admin (with the ID of the person complained about) -->
         <div class="px-3 sm:px-4 pt-3">
-          <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 shadow-xs">
-            <div class="grid grid-cols-2 gap-2">
+          <div class="vm-cmp-card">
+            <div class="vm-cmp-seg" role="group" aria-label="نوع الشكوى">
               <button type="button" id="complaint-type-public-btn" onclick="setDraftComplaintType('public')"></button>
               <button type="button" id="complaint-type-private-btn" onclick="setDraftComplaintType('private')"></button>
             </div>
-            <p id="complaint-type-hint" class="text-[11px] font-bold"></p>
+            <p id="complaint-type-hint" class="vm-cmp-hint"></p>
 
-            <form id="new-complaint-form" onsubmit="submitNewComplaint(event)" class="space-y-2.5">
-              <textarea
-                id="complaint-details-input"
-                rows="3"
-                required
-                placeholder="اكتب تفاصيل الشكوى بوضوح..."
-                class="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
-              ></textarea>
+            <form id="new-complaint-form" onsubmit="submitNewComplaint(event)" class="vm-cmp-form" novalidate>
+              <div id="complaint-target-wrap" class="vm-cmp-field hidden">
+                <label for="complaint-target-input"><i class="fa-solid fa-id-card"></i><span>آي دي الشخص المشكو منه</span></label>
+                <input id="complaint-target-input" type="text" maxlength="150" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="اكتب آي دي الحساب أو المتجر المشكو منه" />
+                <small>يصل للإدارة فقط ولا يظهر لأي زائر.</small>
+              </div>
 
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2 min-w-0">
-                  <input type="file" id="complaint-image-input" accept="image/*" class="hidden" onchange="handleComplaintImageUpload(event)" />
+              <div class="vm-cmp-field">
+                <label for="complaint-details-input"><i class="fa-regular fa-pen-to-square"></i><span>تفاصيل الشكوى</span></label>
+                <textarea
+                  id="complaint-details-input"
+                  rows="4"
+                  required
+                  maxlength="3000"
+                  oninput="updateComplaintCounter()"
+                  placeholder="اكتب تفاصيل الشكوى بوضوح..."
+                ></textarea>
+                <span id="complaint-details-counter" class="vm-cmp-counter" dir="ltr">0 / 3000</span>
+              </div>
+
+              <div class="vm-cmp-attach">
+                <input type="file" id="complaint-image-input" accept="image/*" class="hidden" onchange="handleComplaintImageUpload(event)" />
+                <button type="button" onclick="document.getElementById('complaint-image-input').click()" class="vm-cmp-attach-btn">
+                  <i class="fa-solid fa-image text-orange-500"></i>
+                  <span>إرفاق صورة إثبات (اختياري)</span>
+                </button>
+                <div id="complaint-image-preview-wrap" class="hidden relative inline-block">
+                  <img id="complaint-image-preview-img" src="" alt="معاينة مرفق الشكوى" class="h-16 w-24 object-cover rounded-xl border border-slate-200 dark:border-slate-700" />
                   <button
                     type="button"
-                    onclick="document.getElementById('complaint-image-input').click()"
-                    class="h-8 px-3 rounded-full bg-white hover:bg-orange-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold flex items-center gap-1.5 transition"
-                  >
-                    <i class="fa-solid fa-image text-orange-500"></i>
-                    <span>إرفاق صورة إثبات (اختياري)</span>
-                  </button>
+                    onclick="clearDraftComplaintImage()"
+                    class="w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center absolute -top-1.5 -left-1.5"
+                    aria-label="إزالة الصورة"
+                  >×</button>
                 </div>
-
-                <button
-                  type="submit"
-                  class="h-9 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold flex items-center gap-1.5 transition shadow-2xs active:scale-95"
-                >
-                  <i class="fa-solid fa-paper-plane text-[11px]"></i>
-                  <span>إرسال الشكوى</span>
-                </button>
               </div>
 
-              <div id="complaint-image-preview-wrap" class="hidden relative inline-block">
-                <img id="complaint-image-preview-img" src="" alt="معاينة مرفق الشكوى" class="h-16 w-24 object-cover rounded-xl border border-slate-200 dark:border-slate-700" />
-                <button
-                  type="button"
-                  onclick="clearDraftComplaintImage()"
-                  class="w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center absolute -top-1.5 -left-1.5"
-                  aria-label="إزالة الصورة"
-                >×</button>
-              </div>
+              <button type="submit" class="vm-cmp-submit">
+                <i class="fa-solid fa-paper-plane text-[12px]"></i>
+                <span>إرسال الشكوى</span>
+              </button>
             </form>
           </div>
         </div>
@@ -6555,22 +6556,24 @@
       const pubBtn = document.getElementById('complaint-type-public-btn');
       const privBtn = document.getElementById('complaint-type-private-btn');
       const hint = document.getElementById('complaint-type-hint');
-      const base = 'py-2 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-95 ';
-      const off = 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-orange-400';
       if (pubBtn) {
-        pubBtn.className = base + (isPublic ? 'bg-orange-500 text-white border-orange-500 shadow-2xs' : off);
+        pubBtn.className = 'vm-cmp-seg-btn' + (isPublic ? ' is-public' : '');
+        pubBtn.setAttribute('aria-pressed', String(isPublic));
         pubBtn.innerHTML = '<i class="fa-solid fa-globe"></i><span>شكوى عامة</span>';
       }
       if (privBtn) {
-        privBtn.className = base + (!isPublic ? 'bg-slate-900 dark:bg-rose-600 text-white border-slate-900 dark:border-rose-600 shadow-2xs' : off);
+        privBtn.className = 'vm-cmp-seg-btn' + (!isPublic ? ' is-private' : '');
+        privBtn.setAttribute('aria-pressed', String(!isPublic));
         privBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i><span>شكوى خاصة للإدارة</span>';
       }
       if (hint) {
-        hint.className = 'text-[11px] font-bold ' + (isPublic ? 'text-orange-600 dark:text-orange-400' : 'text-rose-600 dark:text-rose-400');
+        hint.className = 'vm-cmp-hint ' + (isPublic ? 'is-public' : 'is-private');
         hint.textContent = isPublic
           ? '• الشكوى العامة: تظهر للجميع في القائمة أدناه ليتمكن الآخرون من تأكيد أنهم يواجهون نفس المشكلة.'
           : '• الشكوى الخاصة: سرية تماماً ولا تظهر في القائمة العامة وتصل للإدارة فقط.';
       }
+      const targetWrap = document.getElementById('complaint-target-wrap');
+      if (targetWrap) targetWrap.classList.toggle('hidden', isPublic);
       const wrap = document.getElementById('complaint-image-preview-wrap');
       const img = document.getElementById('complaint-image-preview-img');
       if (wrap && img) {
@@ -6657,6 +6660,7 @@
             </div>
 
             <p class="text-xs sm:text-[13px] font-bold text-slate-700 dark:text-slate-200 leading-relaxed break-words">${escapeHtml(cmp.details)}</p>
+            ${cmp.type === 'private' && cmp.referenceNote ? `<p class="vm-cmp-target"><i class="fa-solid fa-id-card"></i><span>المشكو منه: <b dir="auto">${escapeHtml(cmp.referenceNote)}</b></span></p>` : ''}
 
             ${cmp.image ? `
               <button
@@ -6761,6 +6765,12 @@
       const scrollEl = document.getElementById('complaints-page-scroll');
       const tabsEl = document.getElementById('complaints-tabs');
       if (scrollEl && tabsEl && scrollEl.scrollTop > tabsEl.offsetTop) scrollEl.scrollTop = tabsEl.offsetTop;
+    }
+
+    function updateComplaintCounter() {
+      const input = document.getElementById('complaint-details-input');
+      const out = document.getElementById('complaint-details-counter');
+      if (input && out) out.textContent = `${input.value.length} / 3000`;
     }
 
     function handleComplaintImageUpload(event) {
@@ -7624,12 +7634,20 @@
                     </button>
                     <button
                       type="button"
-                      onclick="closeStoryPage(true); openComplaintsModal();"
+                      onclick="closeStoryPage(true); vmReport('story', '${escapeAttr(story.id)}');"
                       class="w-full px-3 py-2 rounded-xl text-right text-xs font-extrabold text-rose-400 hover:bg-white/10 flex items-center gap-2 transition"
                     >
                       <i class="fa-regular fa-flag"></i>
                       <span>إبلاغ أو شكوى</span>
                     </button>
+                    ${story.isPublished && story.sellerId ? `<button
+                      type="button"
+                      onclick="closeStoryPage(true); vmBlockSeller('${escapeAttr(story.sellerId)}', '${escapeAttr(story.sellerKey)}');"
+                      class="w-full px-3 py-2 rounded-xl text-right text-xs font-extrabold text-rose-400 hover:bg-white/10 flex items-center gap-2 transition"
+                    >
+                      <i class="fa-solid fa-ban"></i>
+                      <span>حظر التاجر</span>
+                    </button>` : ''}
                   </div>
                 ` : ''}
               </div>
@@ -12122,7 +12140,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
     function openPublishedMerchant(productId){const p=PRODUCTS.find(x=>x.id===productId);if(p)openMerchantProfilePage(p.sellerName);}
     function pubProductDetails(p){
       const specs=[['الماركة',p.brand],['الخامة / المكونات',p.material],['المقاسات',p.size],['كود المنتج',p.sku],['الحالة',p.condition==='used'?'مستعمل':'جديد'],['الشحن والاستلام',p.delivery]];
-      openModal('تفاصيل المنتج',`<div class="space-y-4">${renderProductDetailsGallery(p,p.isDeal)}<h2 class="text-lg font-black">${escapeHtml(p.titleAr)}</h2>${vmPriceHtml(p,true)}<button type="button" class="vm-detail-identity flex items-center gap-2.5 text-right" data-product-merchant-link onclick="openPublishedMerchant('${p.id}')" title="فتح بروفايل ${escapeAttr(p.sellerName)}"><img src="${escapeAttr(p.sellerAvatar||DEFAULT_IMG)}" alt="${escapeAttr(p.sellerName)}" class="w-10 h-10 rounded-full object-cover"><span><span class="block text-sm font-bold">${escapeHtml(p.sellerName)}</span>${renderMerchantCityLine(p)}</span></button><p class="text-xs whitespace-pre-wrap">${escapeHtml(p.descriptionAr||'')}</p>${renderProductDescriptionSpecs(p)}<dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">${specs.filter(x=>x[1]).map(([k,v])=>`<div class="rounded-xl bg-gray-50 dark:bg-slate-800 p-3"><dt class="text-slate-400 mb-1">${k}</dt><dd class="font-bold whitespace-pre-wrap">${escapeHtml(v)}</dd></div>`).join('')}</dl><div>${renderStarRow(p.rating,p.id,'text-sm','p-2')}<p class="text-xs text-slate-500">${p.ratingCount?`${p.rating} من 5 • ${p.ratingCount} تقييم`:'لا توجد تقييمات بعد. التاجر لا يستطيع تقييم منتجه.'}</p></div><div class="vm-sticky-actions"><button class="${pubButtonClass}" onclick="openWhatsAppModal('${p.id}')"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> التواصل مع التاجر</button><button type="button" class="vm-share-btn" onclick="platformShareProduct('${p.id}')"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> مشاركة رابط المنتج</button></div>${vmSimilarHtml(p)}<p class="text-xs text-gray-500">التقييم يعبر عن رأي مستخدم، وليس إثبات شراء موثقًا. اتفق مع التاجر على الدفع والشحن خارج الموقع.</p></div>`);
+      openModal('تفاصيل المنتج',`<div class="space-y-4">${renderProductDetailsGallery(p,p.isDeal)}<h2 class="text-lg font-black">${escapeHtml(p.titleAr)}</h2>${vmPriceHtml(p,true)}<button type="button" class="vm-detail-identity flex items-center gap-2.5 text-right" data-product-merchant-link onclick="openPublishedMerchant('${p.id}')" title="فتح بروفايل ${escapeAttr(p.sellerName)}"><img src="${escapeAttr(p.sellerAvatar||DEFAULT_IMG)}" alt="${escapeAttr(p.sellerName)}" class="w-10 h-10 rounded-full object-cover"><span><span class="block text-sm font-bold">${escapeHtml(p.sellerName)}</span>${renderMerchantCityLine(p)}</span></button><p class="text-xs whitespace-pre-wrap">${escapeHtml(p.descriptionAr||'')}</p>${renderProductDescriptionSpecs(p)}<dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">${specs.filter(x=>x[1]).map(([k,v])=>`<div class="rounded-xl bg-gray-50 dark:bg-slate-800 p-3"><dt class="text-slate-400 mb-1">${k}</dt><dd class="font-bold whitespace-pre-wrap">${escapeHtml(v)}</dd></div>`).join('')}</dl><div>${renderStarRow(p.rating,p.id,'text-sm','p-2')}<p class="text-xs text-slate-500">${p.ratingCount?`${p.rating} من 5 • ${p.ratingCount} تقييم`:'لا توجد تقييمات بعد. التاجر لا يستطيع تقييم منتجه.'}</p></div><div class="vm-sticky-actions"><button class="${pubButtonClass}" onclick="openWhatsAppModal('${p.id}')"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> التواصل مع التاجر</button><button type="button" class="vm-share-btn" onclick="platformShareProduct('${p.id}')"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> مشاركة رابط المنتج</button></div>${typeof vmReportRow === 'function' ? vmReportRow(p) : ''}${vmSimilarHtml(p)}<p class="text-xs text-gray-500">التقييم يعبر عن رأي مستخدم، وليس إثبات شراء موثقًا. اتفق مع التاجر على الدفع والشحن خارج الموقع.</p></div>`);
     }
     async function pubOpenLinked(id){try{let p=PRODUCTS.find(x=>x.id===id);if(!p){const r=await vicksApiRequest('/api/products/'+id);p=pubPublicProduct(r.item);PRODUCTS.push(p);}closeStoryPage();openProductModal(id);}catch(e){showToast(e.message);}}
     function pubStoryCurrent(){return STORIES.find(s=>s.id===state.activeStoryId&&s.isPublished);}
@@ -12372,6 +12390,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 </script>
 <script src="/guard.js"></script>
 <script src="/store-pro.js" defer></script>
+<script src="/moderation.js" defer></script>
 </body>
 </html>
 

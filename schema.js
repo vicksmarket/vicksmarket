@@ -5,7 +5,7 @@
    3) Optional demo seed — ONLY when the store has no merchants and no publications. Set SEED_DEMO_DATA=false to disable.
    Set AUTO_MIGRATE=false to turn the automatic migration off. */
 
-export const SCHEMA_VERSION = 3; // bump when you add or change a table below
+export const SCHEMA_VERSION = 4; // bump when you add or change a table below
 export const DEMO_EMAIL = 'demo@seed.invalid';
 const KV_MAX_BYTES = 25 * 1024 * 1024 - 1; // Workers KV value limit (25 MiB)
 
@@ -127,6 +127,8 @@ const MIGRATED = [
   `CREATE TABLE IF NOT EXISTS vm_recovery_challenges (account_id TEXT PRIMARY KEY REFERENCES vm_accounts(id) ON DELETE CASCADE, code_hash TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS vm_owner_temporary_logins (request_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, pin_hash TEXT NOT NULL, pin_salt TEXT NOT NULL, slot_hash TEXT NOT NULL, slots_json TEXT NOT NULL CHECK(json_valid(slots_json)), status TEXT NOT NULL CHECK(status IN ('sending','active','used','failed','superseded')), created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL DEFAULT 0, claim_id TEXT)`,
   `CREATE TABLE IF NOT EXISTS vm_owner_temporary_gate (id INTEGER PRIMARY KEY CHECK(id=1), request_id TEXT NOT NULL DEFAULT '', busy_until INTEGER NOT NULL DEFAULT 0, last_requested_at INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS vm_reports (id TEXT PRIMARY KEY, reporter_key TEXT NOT NULL, reporter_id TEXT REFERENCES vm_accounts(id) ON DELETE SET NULL, target_type TEXT NOT NULL CHECK(target_type IN ('product','story','community','seller')), target_id TEXT NOT NULL, seller_id TEXT, reason TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','reviewed','dismissed','actioned')), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(reporter_key, target_type, target_id))`,
+  `CREATE TABLE IF NOT EXISTS vm_blocks (blocker_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, blocked_id TEXT NOT NULL REFERENCES vm_accounts(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY(blocker_id, blocked_id), CHECK(blocker_id <> blocked_id))`,
 ];
 const MIGRATED_INDEXES = [
   'CREATE INDEX IF NOT EXISTS vm_publications_account ON vm_publications(account_id, deleted, created_at DESC)',
@@ -142,6 +144,8 @@ const MIGRATED_INDEXES = [
   'CREATE INDEX IF NOT EXISTS vm_recovery_challenges_expiry ON vm_recovery_challenges(expires_at)',
   `CREATE UNIQUE INDEX IF NOT EXISTS vm_owner_temporary_one_active ON vm_owner_temporary_logins(owner_id) WHERE status='active'`,
   'CREATE INDEX IF NOT EXISTS vm_owner_temporary_expiry ON vm_owner_temporary_logins(expires_at)',
+  'CREATE INDEX IF NOT EXISTS vm_reports_status ON vm_reports(status, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS vm_reports_target ON vm_reports(target_type, target_id, status)',
 ];
 
 const baseCreate = ([name, cols, extra = []]) => `CREATE TABLE IF NOT EXISTS ${name} (${cols.map(([c, d]) => `${c} ${d}`).concat(extra).join(', ')})`;

@@ -1,5 +1,6 @@
 import { ensureSchema, normalizeEnv, bindingStatus, DB_MISSING_MESSAGE } from './schema.js';
 import { handleOwnerTemporary } from './owner-temporary-server.js';
+import { handleModeration } from './moderation-server.js';
 import { handleCommunity, communityReady, communityMaintenance } from './community-server.js';
 import { deletionTableExists, accountDeletion, purgeAccount, runDeletionMaintenance, handleAccountDeletion } from './account-deletion-server.js';
 import { handlePublishing } from './publishing-server.js';
@@ -888,6 +889,7 @@ export async function handleApi(request, env, ctx = {}) {
   }
   if(['/api/account/deletion','/api/account/deletion/request'].includes(pathname))return handleAccountDeletion(request,env,{HttpError,json,session,body,limit,passwordHash,equal,digest});
   if(pathname.startsWith('/api/community/'))return handleCommunity(request,env,{HttpError,json,session,body,text,limit,randomHex});
+  if(pathname==='/api/reports'||pathname==='/api/blocks'||pathname.startsWith('/api/moderation/'))return handleModeration(request,env,{HttpError,json,session,body,text,limit,digest,randomHex});
   if(pathname==='/api/owner/operations'&&request.method==='GET'){
     const u=await session(request,env);if(u.role!=='owner')throw new HttpError(403,'هذه الصفحة للمالك فقط');
     const schema=await deletionTableExists(env),heartbeat=schema?await env.DB.prepare('SELECT last_success_at FROM vm_deletion_maintenance WHERE id=1').first():null;
@@ -1094,7 +1096,7 @@ export default {
       }
     }
     // Defense in depth in addition to .assetsignore: never publish server/config/test source.
-    if (/(?:^|\/)(?:(?:worker|schema|publishing-server|account-deletion-server|community-server|owner-temporary-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
+    if (/(?:^|\/)(?:(?:worker|schema|moderation-server|publishing-server|account-deletion-server|community-server|owner-temporary-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
   },
 };

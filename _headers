@@ -18,3 +18,6 @@
 
 /favicon-48.png
   Cache-Control: public, max-age=604800
+
+/screenshot-*.png
+  Cache-Control: public, max-age=604800

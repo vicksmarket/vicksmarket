@@ -51,6 +51,7 @@
         if (state.activeCategory === 'used') { if (!p.isUsed && p.category !== 'used') return false; }
         else if (p.category !== state.activeCategory) return false;
       }
+      if (window.vmBlocked && window.vmBlocked.has(p.sellerId)) return false;
       var pr = priceOf(p);
       if (f.min != null && pr < f.min) return false;
       if (f.max != null && pr > f.max) return false;
