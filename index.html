@@ -20,20 +20,6 @@
   <meta property="og:title" content="VICKS MARKET — فيكس ماركت">
   <meta property="og:description" content="عرض منتجات ومتاجر وتواصل مباشر مع التاجر. لا يُنفذ الدفع أو الشحن داخل الموقع.">
   <meta property="og:url" content="https://vicksmarket.vicksmarket.workers.dev/">
-<meta property="og:site_name" content="VICKS MARKET">
-<meta property="og:image" content="https://vicksmarket.vicksmarket.workers.dev/app-icon-512.png">
-<meta property="og:image:width" content="512">
-<meta property="og:image:height" content="512">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="VICKS MARKET — فيكس ماركت">
-<meta name="twitter:description" content="عرض منتجات ومتاجر وتواصل مباشر مع التاجر.">
-<meta name="twitter:image" content="https://vicksmarket.vicksmarket.workers.dev/app-icon-512.png">
-<meta name="application-name" content="Vicks Market">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Vicks Market">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"VICKS MARKET | فيكس ماركت","url":"https://vicksmarket.vicksmarket.workers.dev/","inLanguage":"ar"},{"@type":"Organization","name":"VICKS MARKET","url":"https://vicksmarket.vicksmarket.workers.dev/","logo":"https://vicksmarket.vicksmarket.workers.dev/app-icon-512.png"}]}</script>
   <!-- platform:seo:end -->
   <!-- Tailwind CSS via CDN -->
   <!-- platform:css:start --><link rel="stylesheet" href="/app.css"><!-- platform:css:end -->
@@ -1476,7 +1462,6 @@
 </head>
 
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 antialiased selection:bg-orange-500 selection:text-white pb-24">
-<noscript><div style="padding:2rem;text-align:center;font-family:sans-serif" dir="rtl">فيكس ماركت يحتاج تفعيل JavaScript ليعمل. فعّله من إعدادات المتصفح ثم أعد تحميل الصفحة.</div></noscript>
   <!-- App Shell Container -->
   <div id="app-root" class="min-h-screen w-full max-w-5xl mx-auto bg-white dark:bg-slate-900 shadow-sm border-x border-slate-100 dark:border-slate-800/80">
 
@@ -3367,56 +3352,55 @@
       </div>
 
       <div id="complaints-page-scroll" class="flex-1 overflow-y-auto bg-slate-50/60 dark:bg-slate-950/30">
-        <!-- Composer: public (no ID field) or private to admin (with the ID of the person complained about) -->
+        <!-- Composer: public (no merchant data) or private to admin -->
         <div class="px-3 sm:px-4 pt-3">
-          <div class="vm-cmp-card">
-            <div class="vm-cmp-seg" role="group" aria-label="نوع الشكوى">
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 shadow-xs">
+            <div class="grid grid-cols-2 gap-2">
               <button type="button" id="complaint-type-public-btn" onclick="setDraftComplaintType('public')"></button>
               <button type="button" id="complaint-type-private-btn" onclick="setDraftComplaintType('private')"></button>
             </div>
-            <p id="complaint-type-hint" class="vm-cmp-hint"></p>
+            <p id="complaint-type-hint" class="text-[11px] font-bold"></p>
 
-            <form id="new-complaint-form" onsubmit="submitNewComplaint(event)" class="vm-cmp-form" novalidate>
-              <div id="complaint-target-wrap" class="vm-cmp-field hidden">
-                <label for="complaint-target-input"><i class="fa-solid fa-id-card"></i><span>آي دي الشخص المشكو منه</span></label>
-                <input id="complaint-target-input" type="text" maxlength="150" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="اكتب آي دي الحساب أو المتجر المشكو منه" />
-                <small>يصل للإدارة فقط ولا يظهر لأي زائر.</small>
-              </div>
+            <form id="new-complaint-form" onsubmit="submitNewComplaint(event)" class="space-y-2.5">
+              <textarea
+                id="complaint-details-input"
+                rows="3"
+                required
+                placeholder="اكتب تفاصيل الشكوى بوضوح..."
+                class="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
+              ></textarea>
 
-              <div class="vm-cmp-field">
-                <label for="complaint-details-input"><i class="fa-regular fa-pen-to-square"></i><span>تفاصيل الشكوى</span></label>
-                <textarea
-                  id="complaint-details-input"
-                  rows="4"
-                  required
-                  maxlength="3000"
-                  oninput="updateComplaintCounter()"
-                  placeholder="اكتب تفاصيل الشكوى بوضوح..."
-                ></textarea>
-                <span id="complaint-details-counter" class="vm-cmp-counter" dir="ltr">0 / 3000</span>
-              </div>
-
-              <div class="vm-cmp-attach">
-                <input type="file" id="complaint-image-input" accept="image/*" class="hidden" onchange="handleComplaintImageUpload(event)" />
-                <button type="button" onclick="document.getElementById('complaint-image-input').click()" class="vm-cmp-attach-btn">
-                  <i class="fa-solid fa-image text-orange-500"></i>
-                  <span>إرفاق صورة إثبات (اختياري)</span>
-                </button>
-                <div id="complaint-image-preview-wrap" class="hidden relative inline-block">
-                  <img id="complaint-image-preview-img" src="" alt="معاينة مرفق الشكوى" class="h-16 w-24 object-cover rounded-xl border border-slate-200 dark:border-slate-700" />
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 min-w-0">
+                  <input type="file" id="complaint-image-input" accept="image/*" class="hidden" onchange="handleComplaintImageUpload(event)" />
                   <button
                     type="button"
-                    onclick="clearDraftComplaintImage()"
-                    class="w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center absolute -top-1.5 -left-1.5"
-                    aria-label="إزالة الصورة"
-                  >×</button>
+                    onclick="document.getElementById('complaint-image-input').click()"
+                    class="h-8 px-3 rounded-full bg-white hover:bg-orange-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold flex items-center gap-1.5 transition"
+                  >
+                    <i class="fa-solid fa-image text-orange-500"></i>
+                    <span>إرفاق صورة إثبات (اختياري)</span>
+                  </button>
                 </div>
+
+                <button
+                  type="submit"
+                  class="h-9 px-4 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold flex items-center gap-1.5 transition shadow-2xs active:scale-95"
+                >
+                  <i class="fa-solid fa-paper-plane text-[11px]"></i>
+                  <span>إرسال الشكوى</span>
+                </button>
               </div>
 
-              <button type="submit" class="vm-cmp-submit">
-                <i class="fa-solid fa-paper-plane text-[12px]"></i>
-                <span>إرسال الشكوى</span>
-              </button>
+              <div id="complaint-image-preview-wrap" class="hidden relative inline-block">
+                <img id="complaint-image-preview-img" src="" alt="معاينة مرفق الشكوى" class="h-16 w-24 object-cover rounded-xl border border-slate-200 dark:border-slate-700" />
+                <button
+                  type="button"
+                  onclick="clearDraftComplaintImage()"
+                  class="w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center absolute -top-1.5 -left-1.5"
+                  aria-label="إزالة الصورة"
+                >×</button>
+              </div>
             </form>
           </div>
         </div>
@@ -4788,7 +4772,7 @@
           >
             <div class="w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-full shrink-0 ${ringClass} ${activeOutline} shadow-2xs transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
               <div class="story-circle-frame bg-white dark:bg-slate-900 p-0.5">
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(story.avatar)}"
                   alt="${escapeAttr(displayName)}"
                   onload="handleImgLoad(this)"
@@ -5126,7 +5110,7 @@
                 class="relative w-6 h-6 sm:w-7 sm:h-7 shrink-0 group focus:outline-none"
                 title="فتح بروفايل ${escapeAttr(product.sellerName)}"
               >
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(product.sellerAvatar)}"
                   alt="${escapeAttr(product.sellerName)}"
                   onload="handleImgLoad(this)"
@@ -5876,7 +5860,7 @@
         return `
           <div class="flex items-start justify-between gap-3 group">
             <div class="flex items-start gap-2.5 min-w-0 flex-1">
-              <img loading="lazy" decoding="async"
+              <img
                 src="${safeUrl(c.avatar || fallbackAv)}"
                 alt="${escapeAttr(c.author)}"
                 onload="handleImgLoad(this)"
@@ -6009,7 +5993,7 @@
       const bodyHtml = `
         <div class="space-y-2.5 text-center">
           <div class="rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
-            <img loading="lazy" decoding="async"
+            <img
               src="${safeUrl(sug.image)}"
               alt="${escapeAttr(sug.author)}"
               onload="handleImgLoad(this)"
@@ -6192,7 +6176,7 @@
           <article class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs p-3">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(sug.avatar || fallbackAv)}"
                   alt="${escapeAttr(sug.author)}"
                   onload="handleImgLoad(this)"
@@ -6228,7 +6212,7 @@
                     class="mt-2 block rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 max-w-[200px] focus:outline-none group"
                     title="تكبير الصورة"
                   >
-                    <img loading="lazy" decoding="async"
+                    <img
                       src="${safeUrl(sug.image)}"
                       alt="مرفق اقتراح ${escapeAttr(sug.author)}"
                       onload="handleImgLoad(this)"
@@ -6285,7 +6269,7 @@
                 ${replies.map((rep) => `
                   <div class="flex items-start justify-between gap-2">
                     <div class="flex items-start gap-2 min-w-0 flex-1">
-                      <img loading="lazy" decoding="async"
+                      <img
                         src="${safeUrl(rep.avatar || fallbackAv)}"
                         alt="${escapeAttr(rep.author)}"
                         onload="handleImgLoad(this)"
@@ -6556,24 +6540,22 @@
       const pubBtn = document.getElementById('complaint-type-public-btn');
       const privBtn = document.getElementById('complaint-type-private-btn');
       const hint = document.getElementById('complaint-type-hint');
+      const base = 'py-2 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition active:scale-95 ';
+      const off = 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-orange-400';
       if (pubBtn) {
-        pubBtn.className = 'vm-cmp-seg-btn' + (isPublic ? ' is-public' : '');
-        pubBtn.setAttribute('aria-pressed', String(isPublic));
+        pubBtn.className = base + (isPublic ? 'bg-orange-500 text-white border-orange-500 shadow-2xs' : off);
         pubBtn.innerHTML = '<i class="fa-solid fa-globe"></i><span>شكوى عامة</span>';
       }
       if (privBtn) {
-        privBtn.className = 'vm-cmp-seg-btn' + (!isPublic ? ' is-private' : '');
-        privBtn.setAttribute('aria-pressed', String(!isPublic));
+        privBtn.className = base + (!isPublic ? 'bg-slate-900 dark:bg-rose-600 text-white border-slate-900 dark:border-rose-600 shadow-2xs' : off);
         privBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i><span>شكوى خاصة للإدارة</span>';
       }
       if (hint) {
-        hint.className = 'vm-cmp-hint ' + (isPublic ? 'is-public' : 'is-private');
+        hint.className = 'text-[11px] font-bold ' + (isPublic ? 'text-orange-600 dark:text-orange-400' : 'text-rose-600 dark:text-rose-400');
         hint.textContent = isPublic
           ? '• الشكوى العامة: تظهر للجميع في القائمة أدناه ليتمكن الآخرون من تأكيد أنهم يواجهون نفس المشكلة.'
           : '• الشكوى الخاصة: سرية تماماً ولا تظهر في القائمة العامة وتصل للإدارة فقط.';
       }
-      const targetWrap = document.getElementById('complaint-target-wrap');
-      if (targetWrap) targetWrap.classList.toggle('hidden', isPublic);
       const wrap = document.getElementById('complaint-image-preview-wrap');
       const img = document.getElementById('complaint-image-preview-img');
       if (wrap && img) {
@@ -6660,7 +6642,6 @@
             </div>
 
             <p class="text-xs sm:text-[13px] font-bold text-slate-700 dark:text-slate-200 leading-relaxed break-words">${escapeHtml(cmp.details)}</p>
-            ${cmp.type === 'private' && cmp.referenceNote ? `<p class="vm-cmp-target"><i class="fa-solid fa-id-card"></i><span>المشكو منه: <b dir="auto">${escapeHtml(cmp.referenceNote)}</b></span></p>` : ''}
 
             ${cmp.image ? `
               <button
@@ -6670,7 +6651,7 @@
                 title="تكبير صورة الإثبات"
                 aria-label="تكبير صورة الإثبات"
               >
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(cmp.image)}"
                   alt="صورة إثبات الشكوى"
                   onload="handleImgLoad(this)"
@@ -6765,12 +6746,6 @@
       const scrollEl = document.getElementById('complaints-page-scroll');
       const tabsEl = document.getElementById('complaints-tabs');
       if (scrollEl && tabsEl && scrollEl.scrollTop > tabsEl.offsetTop) scrollEl.scrollTop = tabsEl.offsetTop;
-    }
-
-    function updateComplaintCounter() {
-      const input = document.getElementById('complaint-details-input');
-      const out = document.getElementById('complaint-details-counter');
-      if (input && out) out.textContent = `${input.value.length} / 3000`;
     }
 
     function handleComplaintImageUpload(event) {
@@ -6888,7 +6863,7 @@
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="flex flex-col items-center shrink-0">
-                        <img loading="lazy" decoding="async"
+                        <img
                           src="${safeUrl(info.avatar)}"
                           alt="${escapeAttr(merchantName)}"
                           onload="handleImgLoad(this)"
@@ -6982,7 +6957,7 @@
               <p class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-relaxed">${escapeHtml(cmp.details)}</p>
 
               ${cmp.image ? `
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(cmp.image)}"
                   alt="مرفق الإدارة"
                   onload="handleImgLoad(this)"
@@ -7149,7 +7124,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             ${mallProducts.map((p) => `
               <div class="p-2.5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/60 flex items-center gap-3">
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(p.image)}"
                   alt="${escapeAttr(p.titleAr)}"
                   onload="handleImgLoad(this)"
@@ -7194,7 +7169,7 @@
               title="فتح بروفايل ${escapeAttr(p.sellerName)}"
             >
               <div class="relative w-10 h-10 shrink-0">
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(p.sellerAvatar)}"
                   alt="${escapeAttr(p.sellerName)}"
                   onload="handleImgLoad(this)"
@@ -7218,7 +7193,7 @@
               </div>
             </button>
             <div class="text-left flex flex-col items-end gap-1">
-              ${vmPriceHtml(p)}
+              <span class="block text-base font-black text-orange-600 dark:text-orange-400">${p.priceFormatted}</span>
               ${renderStarRow(p.rating, p.id, 'text-xs', 'p-1')}
             </div>
           </div>
@@ -7228,8 +7203,6 @@
             <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">${escapeHtml(p.descriptionAr || '')}</p>
             ${renderProductDescriptionSpecs(p)}
           </div>
-
-          ${vmInfoHtml(p)}
 
           <div class="grid grid-cols-3 gap-2 pt-1">
             <button
@@ -7257,8 +7230,6 @@
               <span>إعجاب (${currentLikes})</span>
             </button>
           </div>
-
-          ${vmExtrasHtml(p)}
         </div>
       `;
       openModal('تفاصيل المنتج', bodyHtml);
@@ -7519,7 +7490,7 @@
       container.innerHTML = `
         <!-- 1. FULL-BLEED BACKGROUND VISUAL -->
         <div class="absolute inset-0 z-0 bg-slate-950">
-          <img loading="lazy" decoding="async"
+          <img
             src="${safeUrl(currentSlide.image)}"
             alt="${escapeAttr(currentSlide.title)}"
             onload="handleImgLoad(this)"
@@ -7557,7 +7528,7 @@
               title="زيارة بروفايل ${escapeAttr(story.sellerKey)}"
             >
               <div class="w-9 h-9 rounded-full p-[1.5px] bg-gradient-to-tr from-orange-500 to-amber-300 shrink-0">
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(story.avatar)}"
                   alt="${escapeAttr(story.nameAr)}"
                   onload="handleImgLoad(this)"
@@ -7634,20 +7605,12 @@
                     </button>
                     <button
                       type="button"
-                      onclick="closeStoryPage(true); vmReport('story', '${escapeAttr(story.id)}');"
+                      onclick="closeStoryPage(true); openComplaintsModal();"
                       class="w-full px-3 py-2 rounded-xl text-right text-xs font-extrabold text-rose-400 hover:bg-white/10 flex items-center gap-2 transition"
                     >
                       <i class="fa-regular fa-flag"></i>
                       <span>إبلاغ أو شكوى</span>
                     </button>
-                    ${story.isPublished && story.sellerId ? `<button
-                      type="button"
-                      onclick="closeStoryPage(true); vmBlockSeller('${escapeAttr(story.sellerId)}', '${escapeAttr(story.sellerKey)}');"
-                      class="w-full px-3 py-2 rounded-xl text-right text-xs font-extrabold text-rose-400 hover:bg-white/10 flex items-center gap-2 transition"
-                    >
-                      <i class="fa-solid fa-ban"></i>
-                      <span>حظر التاجر</span>
-                    </button>` : ''}
                   </div>
                 ` : ''}
               </div>
@@ -7776,7 +7739,7 @@
               </div>
 
               <div class="flex items-center gap-3">
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(quickBuyProduct.image)}"
                   alt="${escapeAttr(quickBuyProduct.titleAr)}"
                   onload="handleImgLoad(this)"
@@ -8010,7 +7973,7 @@
                 ${merchantInteractions.map((item) => `
                   <div class="py-3 flex items-start justify-between gap-2.5">
                     <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                      <img loading="lazy" decoding="async"
+                      <img
                         src="${safeUrl(item.productImage)}"
                         alt="${escapeAttr(item.productTitle)}"
                         onload="handleImgLoad(this)"
@@ -8065,7 +8028,7 @@
               title="${sellerStory ? 'مشاهدة قصة التاجر' : escapeAttr(sellerName)}"
             >
               <div class="w-full h-full rounded-full overflow-hidden bg-white dark:bg-slate-900 p-0.5">
-                <img loading="lazy" decoding="async"
+                <img
                   src="${safeUrl(profile.avatar)}"
                   alt="${escapeAttr(sellerName)}"
                   onload="handleImgLoad(this)"
@@ -9244,7 +9207,7 @@
                   onclick="selectProductFromVicksAi('${prod.id}')"
                   class="flex items-center gap-2.5 p-2 rounded-2xl bg-white/85 dark:bg-slate-800/85 hover:bg-orange-50/90 dark:hover:bg-slate-700/90 border border-slate-200/70 dark:border-slate-700/70 text-right transition group"
                 >
-                  <img loading="lazy" decoding="async"
+                  <img
                     src="${safeUrl(prod.image)}"
                     alt="${escapeAttr(prod.titleAr)}"
                     onload="handleImgLoad(this)"
@@ -9273,7 +9236,7 @@
             <div class="flex justify-start">
               <div class="max-w-[82%] sm:max-w-[72%] px-3.5 py-2.5 rounded-3xl rounded-br-md bg-orange-500/95 text-white text-xs sm:text-sm font-bold leading-relaxed shadow-xs">
                 ${msg.image ? `
-                  <img loading="lazy" decoding="async"
+                  <img
                     src="${safeUrl(msg.image)}"
                     alt="صورة مرسلة إلى فيكس إيه آي"
                     class="w-full max-h-48 object-cover rounded-2xl mb-2 border border-white/25"
@@ -10062,7 +10025,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
                 barHtml += `
                     <div onclick="viewStory('${st.id}')" class="flex flex-col items-center gap-1.5 cursor-pointer shrink-0 group">
                         <div class="story-ring w-16 h-16 group-hover:scale-105 transition">
-                            <img loading="lazy" decoding="async" src="${safeUrl(st.image)}" onerror="this.onerror=null;this.src=DEFAULT_IMG" class="w-full h-full object-cover story-ring-inner">
+                            <img src="${safeUrl(st.image)}" onerror="this.onerror=null;this.src=DEFAULT_IMG" class="w-full h-full object-cover story-ring-inner">
                         </div>
                         <span class="text-[11px] font-bold text-gray-800 dark:text-gray-200 max-w-[72px] truncate">${escapeHtml(st.label || DEFAULT_STORY_NAME_AR)}</span>
                     </div>
@@ -10143,7 +10106,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
                 <div class="bg-white dark:bg-slate-900 rounded-[20px] p-2.5 shadow-vicks border border-gray-100 dark:border-slate-800 flex flex-col justify-between">
                     <div>
                         <div class="relative h-28 sm:h-32 rounded-2xl overflow-hidden bg-gray-50 dark:bg-slate-800">
-                            <img loading="lazy" decoding="async" src="${safeUrl(item.image)}" onerror="this.onerror=null;this.src=DEFAULT_IMG" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover">
+                            <img src="${safeUrl(item.image)}" onerror="this.onerror=null;this.src=DEFAULT_IMG" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover">
                             ${showOfferBadge ? `<span class="absolute top-1.5 left-1.5 bg-vicks-orange text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full shadow-xs">${discountText}</span>` : ''}
                         </div>
                         <h3 class="mt-2 text-xs font-extrabold text-gray-900 dark:text-white line-clamp-2 leading-snug">${escapeHtml(item.title)}</h3>
@@ -10487,7 +10450,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
 
             grid.innerHTML = publishUploadedImages.map(img => `
                 <div class="relative h-16 rounded-xl overflow-hidden border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900">
-                    <img loading="lazy" decoding="async" src="${safeUrl(img.src)}" alt="${escapeAttr(img.name)}" class="w-full h-full object-cover">
+                    <img src="${safeUrl(img.src)}" alt="${escapeAttr(img.name)}" class="w-full h-full object-cover">
                     <button type="button" onclick="removePublishImage('${img.id}')" class="w-5 h-5 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center absolute top-1 left-1 hover:bg-red-600 transition" aria-label="حذف الصورة">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
@@ -10523,7 +10486,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
 
             if (complaintDraftAttachment.type === 'image') {
                 preview.innerHTML = `
-                    <img loading="lazy" decoding="async" src="${safeUrl(complaintDraftAttachment.url)}" alt="${escapeAttr(complaintDraftAttachment.name || 'صورة')}" class="w-10 h-10 rounded-lg object-cover border border-gray-200 dark:border-slate-700 shrink-0">
+                    <img src="${safeUrl(complaintDraftAttachment.url)}" alt="${escapeAttr(complaintDraftAttachment.name || 'صورة')}" class="w-10 h-10 rounded-lg object-cover border border-gray-200 dark:border-slate-700 shrink-0">
                     <span class="font-bold text-gray-800 dark:text-gray-200 truncate">صورة مرفقة: ${escapeHtml(complaintDraftAttachment.name || 'image')}</span>
                 `;
             } else if (complaintDraftAttachment.type === 'video') {
@@ -10622,7 +10585,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         function renderAttachmentContent(attachment) {
             if (!attachment || !attachment.url) return '';
             if (attachment.type === 'image') {
-                return `<div class="mt-2"><img loading="lazy" decoding="async" src="${safeUrl(attachment.url)}" alt="${attachment.name || 'صورة'}" class="max-h-52 rounded-2xl object-cover border border-gray-200 dark:border-slate-700"></div>`;
+                return `<div class="mt-2"><img src="${safeUrl(attachment.url)}" alt="${attachment.name || 'صورة'}" class="max-h-52 rounded-2xl object-cover border border-gray-200 dark:border-slate-700"></div>`;
             }
             if (attachment.type === 'video') {
                 return `<div class="mt-2"><video controls src="${safeUrl(attachment.url)}" class="max-h-56 w-full max-w-sm rounded-2xl bg-black border border-gray-200 dark:border-slate-700"></video></div>`;
@@ -10824,7 +10787,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
             const storiesHtml = appState.stories.map(st => `
                 <div onclick="mp_closeModal('storefrontPreviewModal'); viewStory('${st.id}')" class="flex flex-col items-center gap-1 shrink-0 cursor-pointer">
                     <div class="story-ring w-14 h-14">
-                        <img loading="lazy" decoding="async" src="${safeUrl(st.image)}" class="w-full h-full object-cover story-ring-inner">
+                        <img src="${safeUrl(st.image)}" class="w-full h-full object-cover story-ring-inner">
                     </div>
                     <span class="text-[10px] font-bold text-gray-800 dark:text-gray-200 max-w-[64px] truncate">${st.label}</span>
                 </div>
@@ -10833,7 +10796,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
             const renderPreviewCards = (items) => items.map(p => `
                 <div class="bg-white dark:bg-slate-900 rounded-[20px] p-2.5 shadow-vicks border border-gray-100 dark:border-slate-800">
                     <div class="relative h-28 rounded-xl overflow-hidden bg-gray-50">
-                        <img loading="lazy" decoding="async" src="${safeUrl(p.image)}" class="w-full h-full object-cover">
+                        <img src="${safeUrl(p.image)}" class="w-full h-full object-cover">
                         ${p.isOffer ? `<span class="absolute top-1.5 left-1.5 bg-vicks-orange text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full">عرض 🔥</span>` : ''}
                     </div>
                     <div class="mt-2 flex items-center justify-between">
@@ -12020,7 +11983,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
         if(existing)pubState.media=(kind==='product'?existing.imageIds:[existing.mediaId]).map((mediaId,i)=>({id:mediaId,url:kind==='product'?existing.images[i]:existing.mediaUrl,kind:kind==='product'?'image':existing.mediaKind}));
         if(existing?.musicId)pubState.music={id:existing.musicId,url:existing.musicUrl,kind:'audio',name:'الموسيقى الحالية'};
         pubRenderComposer();
-      }catch(error){const stale=error.status===404;page.innerHTML=`<div class="max-w-xl mx-auto p-6 space-y-4"><button class="${pubButtonClass}" onclick="pubClose()">رجوع</button><p role="alert">${escapeHtml(stale?'خدمة النشر غير موجودة على الخادم (404). غالبًا الخادم يعمل بنسخة قديمة من worker.js؛ أعد نشر آخر نسخة ثم حدّث الصفحة.':error.message)}</p>${stale?'<p class="text-xs text-slate-500">للتأكد افتح /api/system/status في المتصفح: لو ظهر "المسار غير موجود" فالنسخة المنشورة قديمة.</p>':''}<button type="button" class="${pubButtonClass}" onclick="pubOpen(pubState.kind||'product')">إعادة المحاولة</button></div>`;}
+      }catch(error){page.innerHTML=`<div class="max-w-xl mx-auto p-6 space-y-4"><button class="${pubButtonClass}" onclick="pubClose()">رجوع</button><p role="alert">${escapeHtml(error.message)}</p></div>`;}
     }
     function pubProductHeader(editing=null,kind='product') {
       return `<header class="vm-publish-header${kind==='story'?' vm-story-compact-header':''}"><div class="vm-publish-header-inner"><div class="vm-publish-header-brand"><img src="/app-icon-192.png" alt="" class="vm-publish-header-logo" width="52" height="52"><div class="vm-publish-header-copy"><div class="vm-publish-header-name" dir="ltr">VICKS <span>MARKET</span></div><h1 class="vm-publish-header-title">${kind==='story'?(editing?'تعديل الستوري':'نشر ستوري'):(editing?'تعديل المنتج':'نشر منتج')}</h1></div></div><button type="button" class="vm-publish-header-back" onclick="pubClose()" aria-label="رجوع للوحة التحكم" title="رجوع للوحة التحكم"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div></header>`;
@@ -12140,7 +12103,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
     function openPublishedMerchant(productId){const p=PRODUCTS.find(x=>x.id===productId);if(p)openMerchantProfilePage(p.sellerName);}
     function pubProductDetails(p){
       const specs=[['الماركة',p.brand],['الخامة / المكونات',p.material],['المقاسات',p.size],['كود المنتج',p.sku],['الحالة',p.condition==='used'?'مستعمل':'جديد'],['الشحن والاستلام',p.delivery]];
-      openModal('تفاصيل المنتج',`<div class="space-y-4">${renderProductDetailsGallery(p,p.isDeal)}<h2 class="text-lg font-black">${escapeHtml(p.titleAr)}</h2>${vmPriceHtml(p,true)}<button type="button" class="vm-detail-identity flex items-center gap-2.5 text-right" data-product-merchant-link onclick="openPublishedMerchant('${p.id}')" title="فتح بروفايل ${escapeAttr(p.sellerName)}"><img src="${escapeAttr(p.sellerAvatar||DEFAULT_IMG)}" alt="${escapeAttr(p.sellerName)}" class="w-10 h-10 rounded-full object-cover"><span><span class="block text-sm font-bold">${escapeHtml(p.sellerName)}</span>${renderMerchantCityLine(p)}</span></button><p class="text-xs whitespace-pre-wrap">${escapeHtml(p.descriptionAr||'')}</p>${renderProductDescriptionSpecs(p)}<dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">${specs.filter(x=>x[1]).map(([k,v])=>`<div class="rounded-xl bg-gray-50 dark:bg-slate-800 p-3"><dt class="text-slate-400 mb-1">${k}</dt><dd class="font-bold whitespace-pre-wrap">${escapeHtml(v)}</dd></div>`).join('')}</dl><div>${renderStarRow(p.rating,p.id,'text-sm','p-2')}<p class="text-xs text-slate-500">${p.ratingCount?`${p.rating} من 5 • ${p.ratingCount} تقييم`:'لا توجد تقييمات بعد. التاجر لا يستطيع تقييم منتجه.'}</p></div><div class="vm-sticky-actions"><button class="${pubButtonClass}" onclick="openWhatsAppModal('${p.id}')"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> التواصل مع التاجر</button><button type="button" class="vm-share-btn" onclick="platformShareProduct('${p.id}')"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> مشاركة رابط المنتج</button></div>${typeof vmReportRow === 'function' ? vmReportRow(p) : ''}${vmSimilarHtml(p)}<p class="text-xs text-gray-500">التقييم يعبر عن رأي مستخدم، وليس إثبات شراء موثقًا. اتفق مع التاجر على الدفع والشحن خارج الموقع.</p></div>`);
+      openModal('تفاصيل المنتج',`<div class="space-y-4">${renderProductDetailsGallery(p,p.isDeal)}<h2 class="text-lg font-black">${escapeHtml(p.titleAr)}</h2><p class="text-orange-500 font-black">${escapeHtml(p.priceFormatted)} ${p.discountPercent?`<del class="text-xs text-slate-400">${escapeHtml(pubMoney(p.originalPrice))}</del> <span class="text-xs">خصم ${p.discountPercent}%</span>`:''}</p><button type="button" class="vm-detail-identity flex items-center gap-2.5 text-right" data-product-merchant-link onclick="openPublishedMerchant('${p.id}')" title="فتح بروفايل ${escapeAttr(p.sellerName)}"><img src="${escapeAttr(p.sellerAvatar||DEFAULT_IMG)}" alt="${escapeAttr(p.sellerName)}" class="w-10 h-10 rounded-full object-cover"><span><span class="block text-sm font-bold">${escapeHtml(p.sellerName)}</span>${renderMerchantCityLine(p)}</span></button><p class="text-xs whitespace-pre-wrap">${escapeHtml(p.descriptionAr||'')}</p>${renderProductDescriptionSpecs(p)}<dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">${specs.filter(x=>x[1]).map(([k,v])=>`<div class="rounded-xl bg-gray-50 dark:bg-slate-800 p-3"><dt class="text-slate-400 mb-1">${k}</dt><dd class="font-bold whitespace-pre-wrap">${escapeHtml(v)}</dd></div>`).join('')}</dl><div>${renderStarRow(p.rating,p.id,'text-sm','p-2')}<p class="text-xs text-slate-500">${p.ratingCount?`${p.rating} من 5 • ${p.ratingCount} تقييم`:'لا توجد تقييمات بعد. التاجر لا يستطيع تقييم منتجه.'}</p></div><button class="${pubButtonClass}" onclick="openWhatsAppModal('${p.id}')">التواصل مع التاجر</button><button type="button" class="px-4 py-2 rounded-full bg-gray-100 dark:bg-slate-800 text-sm" onclick="platformShareProduct('${p.id}')">مشاركة رابط المنتج</button><p class="text-xs text-gray-500">التقييم يعبر عن رأي مستخدم، وليس إثبات شراء موثقًا. اتفق مع التاجر على الدفع والشحن خارج الموقع.</p></div>`);
     }
     async function pubOpenLinked(id){try{let p=PRODUCTS.find(x=>x.id===id);if(!p){const r=await vicksApiRequest('/api/products/'+id);p=pubPublicProduct(r.item);PRODUCTS.push(p);}closeStoryPage();openProductModal(id);}catch(e){showToast(e.message);}}
     function pubStoryCurrent(){return STORIES.find(s=>s.id===state.activeStoryId&&s.isPublished);}
@@ -12148,7 +12111,7 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
     function pubRenderStory(s){
       pubStopViewer();const color={white:'#fff',yellow:'#fde047',pink:'#f9a8d4',black:'#111827'}[s.textColor]||'#fff',size={small:18,medium:25,large:34}[s.textSize]||25;
       const pos=s.textPosition==='top'?'top:100px':s.textPosition==='center'?'top:50%;transform:translateY(-50%)':'bottom:180px';
-      pubNode('story-page-content').innerHTML=`<div style="position:absolute;inset:0;background:#0f172a;overflow:hidden">${s.mediaKind==='video'?`<video id="pubStoryVideo" src="${safeUrl(s.mediaUrl)}" playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain"></video>`:`<img loading="lazy" decoding="async" src="${safeUrl(s.mediaUrl)}" alt="${escapeHtml(s.title)}" style="width:100%;height:100%;object-fit:contain">`}${s.musicUrl?`<audio id="pubStoryAudio" src="${safeUrl(s.musicUrl)}" preload="metadata"></audio>`:''}<div style="position:absolute;inset:0;background:linear-gradient(#0009,transparent 30%,transparent 70%,#0009);pointer-events:none"></div></div><header style="position:relative;z-index:2;padding:16px;color:white"><div style="height:3px;background:#ffffff40;border-radius:4px"><div id="story-active-progress-bar" style="width:0;height:3px;background:white"></div></div><div class="flex items-center gap-2 mt-3"><div class="flex-1 min-w-0"><h2 class="font-black text-sm truncate">${escapeHtml(s.sellerName)}</h2><p class="text-xs">${escapeHtml(s.title)}</p></div><button class="p-2" onclick="toggleStoryPause()" aria-label="إيقاف أو تشغيل">⏯</button><button class="p-2" onclick="toggleStoryMute()" aria-label="كتم أو تشغيل الصوت">🔊</button><button class="p-2" onclick="closeStoryPage()" aria-label="إغلاق الستوري">✕</button></div></header><p style="position:absolute;z-index:2;left:20px;right:20px;${pos};font-size:${size}px;color:${color};text-align:center;white-space:pre-wrap;text-shadow:0 2px 8px #000">${escapeHtml(s.caption)}</p><footer style="position:absolute;bottom:24px;left:16px;right:16px;z-index:3;color:white"><p id="pubStorySoundHint" class="text-xs text-center mb-2"></p><div class="vm-story-view-price-reaction">${typeof s.storyPrice==='number'?`<span>${escapeHtml(pubMoney(s.storyPrice))}</span>`:''}<button id="pubViewerStoryReaction" type="button" aria-label="تفاعل أثناء الجلسة" title="تفاعل أثناء الجلسة على هذا الجهاز" aria-pressed="${pubStorySessionReactions.has(s.id)}" onclick="pubReactToStory('${s.id}')">${pubStoryEmojiOptions.includes(s.reactionEmoji)?s.reactionEmoji:'❤️'}</button></div><div class="flex gap-3">${s.productId?`<button class="${pubButtonClass} flex-1" onclick="pubOpenLinked('${s.productId}')">عرض المنتج</button>`:''}${s.discountPercent?`<span class="px-4 py-3 rounded-2xl bg-orange-500 font-black">خصم ${s.discountPercent}%</span>`:''}<button class="p-3 bg-white/20 rounded-2xl" onclick="goToAdjacentStory('prev')">السابق</button><button class="p-3 bg-white/20 rounded-2xl" onclick="goToAdjacentStory('next')">التالي</button></div></footer>`;
+      pubNode('story-page-content').innerHTML=`<div style="position:absolute;inset:0;background:#0f172a;overflow:hidden">${s.mediaKind==='video'?`<video id="pubStoryVideo" src="${safeUrl(s.mediaUrl)}" playsinline preload="metadata" style="width:100%;height:100%;object-fit:contain"></video>`:`<img src="${safeUrl(s.mediaUrl)}" alt="${escapeHtml(s.title)}" style="width:100%;height:100%;object-fit:contain">`}${s.musicUrl?`<audio id="pubStoryAudio" src="${safeUrl(s.musicUrl)}" preload="metadata"></audio>`:''}<div style="position:absolute;inset:0;background:linear-gradient(#0009,transparent 30%,transparent 70%,#0009);pointer-events:none"></div></div><header style="position:relative;z-index:2;padding:16px;color:white"><div style="height:3px;background:#ffffff40;border-radius:4px"><div id="story-active-progress-bar" style="width:0;height:3px;background:white"></div></div><div class="flex items-center gap-2 mt-3"><div class="flex-1 min-w-0"><h2 class="font-black text-sm truncate">${escapeHtml(s.sellerName)}</h2><p class="text-xs">${escapeHtml(s.title)}</p></div><button class="p-2" onclick="toggleStoryPause()" aria-label="إيقاف أو تشغيل">⏯</button><button class="p-2" onclick="toggleStoryMute()" aria-label="كتم أو تشغيل الصوت">🔊</button><button class="p-2" onclick="closeStoryPage()" aria-label="إغلاق الستوري">✕</button></div></header><p style="position:absolute;z-index:2;left:20px;right:20px;${pos};font-size:${size}px;color:${color};text-align:center;white-space:pre-wrap;text-shadow:0 2px 8px #000">${escapeHtml(s.caption)}</p><footer style="position:absolute;bottom:24px;left:16px;right:16px;z-index:3;color:white"><p id="pubStorySoundHint" class="text-xs text-center mb-2"></p><div class="vm-story-view-price-reaction">${typeof s.storyPrice==='number'?`<span>${escapeHtml(pubMoney(s.storyPrice))}</span>`:''}<button id="pubViewerStoryReaction" type="button" aria-label="تفاعل أثناء الجلسة" title="تفاعل أثناء الجلسة على هذا الجهاز" aria-pressed="${pubStorySessionReactions.has(s.id)}" onclick="pubReactToStory('${s.id}')">${pubStoryEmojiOptions.includes(s.reactionEmoji)?s.reactionEmoji:'❤️'}</button></div><div class="flex gap-3">${s.productId?`<button class="${pubButtonClass} flex-1" onclick="pubOpenLinked('${s.productId}')">عرض المنتج</button>`:''}${s.discountPercent?`<span class="px-4 py-3 rounded-2xl bg-orange-500 font-black">خصم ${s.discountPercent}%</span>`:''}<button class="p-3 bg-white/20 rounded-2xl" onclick="goToAdjacentStory('prev')">السابق</button><button class="p-3 bg-white/20 rounded-2xl" onclick="goToAdjacentStory('next')">التالي</button></div></footer>`;
       const video=pubNode('pubStoryVideo'),audio=pubNode('pubStoryAudio');if(video){video.muted=!!audio||!!state.storyMuted;video.onended=()=>goToAdjacentStory('next');}
       if(audio){audio.muted=!!state.storyMuted;audio.onloadedmetadata=()=>{audio.currentTime=Math.min(Number(s.musicStart)||0,Math.max(0,audio.duration-0.1));};}
       for(const m of [video,audio])if(m&&!state.storyTimerPaused)m.play().catch(()=>{if(pubNode('pubStorySoundHint'))pubNode('pubStorySoundHint').textContent='اضغط زر الصوت أو التشغيل للسماح بالتشغيل.';});
@@ -12294,8 +12257,6 @@ const MONTHLY_FREE_VICSMARKET_LIMIT = 10;
           account_deleted: 'انتهت مهلة حذف الحساب؛ لا يمكن استرجاع الحساب القديم بتسجيل الدخول.',
           legal_required: 'لإنشاء حساب جديد، افتح إنشاء الحساب واقرأ الشروط والسياسة ثم وافق عليهما أولًا.',
           failed: 'تعذر تسجيل الدخول. حاول مجدداً أو استخدم البريد وكلمة المرور.',
-          google_not_configured: 'الدخول بجوجل غير مفعّل بعد من إعدادات الموقع (مفاتيح Google أو رابط الرجوع ناقصة). استخدم البريد وكلمة المرور.',
-          facebook_not_configured: 'الدخول بفيسبوك غير مفعّل بعد من إعدادات الموقع (مفاتيح Facebook أو رابط الرجوع ناقصة). استخدم البريد وكلمة المرور.',
         };
         showToast(messages[error] || messages.failed);
         if(error==='legal_required')openAuthPortalPage('signup');
@@ -12310,8 +12271,8 @@ function openOwner(){if(opened)return;var html;try{html=new TextDecoder('utf-8')
 opened=true;var box=document.createElement('div');box.id='vmOwnerPanel';box.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;background:#F8FAFC;';
 var fr=document.createElement('iframe');fr.title='صفحة تحكم المالك';fr.style.cssText='border:0;width:100%;height:100%;display:block;';fr.addEventListener('load',function(){try{var field=fr.contentDocument.getElementById('emailField');if(field)field.value=CODE;}catch(_){}});fr.srcdoc=html;box.appendChild(fr);
 document.body.appendChild(box);document.documentElement.style.overflow='hidden';}
-var checking=false;function hit(el){var v=el&&el.id==='authSigninEmail'?String(el.value||'').trim():'';if(v.length<11||v.length>64||v.indexOf('@')>=0||checking||opened)return false;checking=true;fetch('/api/owner/gate',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({value:v})}).then(function(r){return r.ok?r.json():null;}).then(function(g){if(g&&g.ok===true){CODE=v;el.value='';openOwner();}}).catch(function(){}).then(function(){checking=false;});return true;}
-document.addEventListener('change',function(e){hit(e.target);},true);var tmr=null;document.addEventListener('input',function(e){var t=e.target;if(!t||t.id!=='authSigninEmail')return;clearTimeout(tmr);tmr=setTimeout(function(){hit(t);},450);},true);
+var checking=false;function hit(el){var v=el&&el.id==='authSigninEmail'?String(el.value||'').trim():'';if(v.length<12||v.length>64||v.indexOf('@')>=0||checking||opened)return false;checking=true;fetch('/api/owner/gate',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({value:v})}).then(function(r){return r.ok?r.json():null;}).then(function(g){if(g&&g.ok===true){CODE=v;el.value='';openOwner();}}).catch(function(){}).then(function(){checking=false;});return true;}
+document.addEventListener('change',function(e){hit(e.target);},true);
 document.addEventListener('submit',function(e){var f=e.target;if(f&&f.id==='authSigninForm'&&hit(document.getElementById('authSigninEmail'))){e.preventDefault();e.stopImmediatePropagation();}},true);
 window.addEventListener('message',function(e){var b=document.getElementById('vmOwnerPanel');if(b&&e.data&&e.data.vmOwnerExit&&b.firstChild&&e.source===b.firstChild.contentWindow){b.parentNode.removeChild(b);opened=false;document.documentElement.style.overflow='';}});
 })();
@@ -12326,7 +12287,7 @@ window.addEventListener('message',function(e){var b=document.getElementById('vmO
 </script>
 
 <script>
-/* app-feel:js — header height var + scroll shadow */
+/* app-feel:js — header height var, scroll shadow, status-bar color follows theme */
 (function(){
   var root=document.documentElement;
   function hdr(){return document.querySelector('#app-root>header.sticky')}
@@ -12341,56 +12302,14 @@ window.addEventListener('message',function(e){var b=document.getElementById('vmO
       if(ticking)return;ticking=true;
       requestAnimationFrame(function(){app&&app.classList.toggle('vm-scrolled',window.scrollY>4);ticking=false});
     },{passive:true});
+    var meta=document.querySelector('meta[name="theme-color"]');
+    function sync(){if(meta)meta.setAttribute('content',root.classList.contains('dark')?'#0f172a':'#ffffff')}
+    sync();
+    new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['class']});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
-<script>
-/* PWA: offline shell + installability */
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
-  window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){});});
-}
-</script>
-<script>
-/* app-shell: install prompt, connectivity + update notices, a11y labels */
-(function(){
-  function toast(m){try{if(typeof showToast==='function')showToast(m);}catch(e){}}
-  var standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-  var deferred=null,KEY='vm_install_dismissed';
-  function dismissed(){try{var t=+localStorage.getItem(KEY)||0;return Date.now()-t<7*864e5;}catch(e){return false}}
-  function hide(b){b.classList.remove('show');setTimeout(function(){b.remove()},300)}
-  window.addEventListener('beforeinstallprompt',function(e){
-    e.preventDefault();deferred=e;
-    if(standalone||dismissed())return;
-    setTimeout(function(){
-      if(!deferred||document.getElementById('vm-install'))return;
-      var b=document.createElement('div');b.id='vm-install';b.className='vm-install-banner';b.setAttribute('role','dialog');b.setAttribute('aria-label','تثبيت التطبيق');
-      b.innerHTML='<img src="/app-icon-192.png" alt="" width="44" height="44"><div class="vm-install-text"><b>ثبّت فيكس ماركت</b><span>افتحه كتطبيق من شاشتك الرئيسية</span></div><button type="button" class="vm-install-go">تثبيت</button><button type="button" class="vm-install-x" aria-label="إغلاق">✕</button>';
-      document.body.appendChild(b);requestAnimationFrame(function(){b.classList.add('show')});
-      b.querySelector('.vm-install-go').onclick=function(){var d=deferred;deferred=null;hide(b);d.prompt();d.userChoice.finally(function(){})};
-      b.querySelector('.vm-install-x').onclick=function(){try{localStorage.setItem(KEY,String(Date.now()))}catch(e){}hide(b)};
-    },4000);
-  });
-  window.addEventListener('appinstalled',function(){var b=document.getElementById('vm-install');if(b)hide(b);toast('تم تثبيت التطبيق بنجاح');});
-  window.addEventListener('offline',function(){toast('أنت غير متصل بالإنترنت')});
-  window.addEventListener('online',function(){toast('عاد الاتصال بالإنترنت')});
-  if('serviceWorker' in navigator){
-    var had=!!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener('controllerchange',function(){if(had)toast('تم تحديث التطبيق؛ أعد فتحه للحصول على آخر نسخة')});
-  }
-  /* accessibility: icon-only buttons get an accessible name from their title */
-  function label(root){
-    (root.querySelectorAll?root:document).querySelectorAll('button:not([aria-label])[title],a:not([aria-label])[title]').forEach(function(el){
-      if(!el.textContent.trim())el.setAttribute('aria-label',el.getAttribute('title'));
-    });
-  }
-  var t;function sched(){clearTimeout(t);t=setTimeout(function(){label(document)},400)}
-  document.addEventListener('DOMContentLoaded',function(){label(document);new MutationObserver(sched).observe(document.body,{childList:true,subtree:true})});
-})();
-</script>
-<script src="/guard.js"></script>
-<script src="/store-pro.js" defer></script>
-<script src="/moderation.js" defer></script>
 </body>
 </html>
 
