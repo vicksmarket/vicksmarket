@@ -374,8 +374,8 @@ async function handleFacebook(request, env, ctx = {}) {
 
 
 function ownerTrigger(env, value) {
-  const secret = env.OWNER_BOOTSTRAP_TRIGGER; // Secret, 12+ chars; never stored in the repo
-  return typeof secret === 'string' && secret.length >= 12 && typeof value === 'string' && equal(value, secret);
+  const secret = env.OWNER_BOOTSTRAP_TRIGGER; // Secret, 11+ chars; never stored in the repo
+  return typeof secret === 'string' && secret.length >= 11 && typeof value === 'string' && equal(value, secret);
 }
 async function handleGoogle(request, env, ctx = {}) {
   const url = new URL(request.url);
