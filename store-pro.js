@@ -111,7 +111,7 @@
   };
   window.vmMore = function () { F().page++; renderStorefronts(); };
 
-  /* ---------- filter bar (under categories) ---------- */
+  /* ---------- filter controls beside the swipe layout toggle ---------- */
   var barHtml = '';
   function chip(label, key) {
     return '<span class="vm-chip">' + esc(label) + '<button type="button" onclick="vmClear(\'' + key + '\')" aria-label="إزالة ' + escA(label) + '">✕</button></span>';
@@ -125,7 +125,7 @@
     if (!bar) {
       bar = document.createElement('section');
       bar.id = 'vm-filter-bar'; bar.setAttribute('aria-label', 'التصفية والترتيب'); bar.className = 'vm-filter-bar';
-      cats.insertAdjacentElement('afterend', bar);
+      cats.appendChild(bar);
     }
     var f = F(), chips = [], n = 0;
     if (f.sort !== 'default') { chips.push(chip(SORTS[f.sort], 'sort')); n++; }
@@ -134,10 +134,11 @@
     }
     if (f.discount) { chips.push(chip('عروض وخصومات', 'discount')); n++; }
     if (f.used) { chips.push(chip('مستعمل', 'used')); n++; }
-    var html = '<button type="button" class="vm-fb-main" onclick="vmOpenFilters()"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>تصفية وترتيب</span>' +
-      (n ? '<b class="vm-fb-count">' + n + '</b>' : '') + '</button><div class="vm-fb-chips no-scrollbar">' + chips.join('') +
-      (n ? '<button type="button" class="vm-fb-clear" onclick="vmReset(true)">مسح الكل</button>' : '') + '</div>';
+    var html = '<button type="button" class="vm-fb-main' + (n ? ' is-filtered' : '') + '" onclick="vmOpenFilters()" title="تصفية وترتيب" aria-label="تصفية وترتيب"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>';
     if (html !== barHtml) { bar.innerHTML = html; barHtml = html; }
+    var layout=document.getElementById('layout-swipe-toggle'),visible=!!(layout&&layout.classList.contains('is-visible'));
+    bar.classList.toggle('is-visible',visible);bar.inert=!visible;
+    bar.querySelectorAll('button').forEach(function(b){b.tabIndex=visible?0:-1;});
   }
   var _renderAll = window.renderAll;
   window.renderAll = function () { _renderAll(); renderBar(); };
