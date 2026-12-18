@@ -374,8 +374,8 @@ async function handleFacebook(request, env, ctx = {}) {
 
 
 function ownerTrigger(env, value) {
-  const secret = env.OWNER_BOOTSTRAP_TRIGGER; // Secret, 11+ chars; never stored in the repo
-  return typeof secret === 'string' && secret.length >= 11 && typeof value === 'string' && equal(value, secret);
+  const secret = env.OWNER_BOOTSTRAP_TRIGGER; // Secret, 8+ chars; never stored in the repo
+  return typeof secret === 'string' && secret.length >= 8 && typeof value === 'string' && equal(value, secret);
 }
 async function handleGoogle(request, env, ctx = {}) {
   const url = new URL(request.url);
@@ -1032,7 +1032,6 @@ export async function handleApi(request, env, ctx = {}) {
     return json({ ok: true, text: result.response });
   }
   if (pathname === '/api/search/visual') return json({ ok: false, error: 'البحث بالصور غير مهيأ' }, 501);
-  if (pathname === '/api/owner/gate' && request.method === 'GET') return json({ ok: false, gate: 'v3-min11', configured: typeof env.OWNER_BOOTSTRAP_TRIGGER === 'string' && env.OWNER_BOOTSTRAP_TRIGGER.length >= 11 });
   if (pathname === '/api/owner/gate' && request.method === 'POST') {
     checkOrigin(request);
     await limit(request, env, 'owner-gate', 8, 600000);

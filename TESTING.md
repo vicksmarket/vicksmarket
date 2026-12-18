@@ -19,7 +19,7 @@
 ## يدوي في Cloudflare قبل النشر
 Variables: PUBLIC_PUBLISHING_ENABLED=true، TURNSTILE_ENABLED=true، GOOGLE_REDIRECT_URI، FACEBOOK_REDIRECT_URI، PRIVACY_CONTACT_EMAIL.
 Google/Facebook (كلهم لازم يكتملوا): GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REDIRECT_URI=https://<موقعك>/api/auth/google/callback ، و FACEBOOK_APP_ID (أرقام) + FACEBOOK_APP_SECRET + FACEBOOK_REDIRECT_URI=https://<موقعك>/api/auth/facebook/callback — نفس الدومين اللي بتفتح منه الموقع بالظبط. لو ناقص شيء يظهر في الموقع "الدخول بجوجل/فيسبوك غير مفعّل بعد".
-Secrets: OWNER_BOOTSTRAP_TRIGGER (12+ حرف)، TURNSTILE_SITE_KEY/SECRET_KEY، GOOGLE_CLIENT_ID، FACEBOOK_APP_SECRET، EMAIL_VERIFICATION_PEPPER (32+)، BREVO_SENDER_EMAIL أو RESEND_FROM_EMAIL؛ حوّل OWNER_TELEGRAM_DIAGNOSTIC_KEY إلى Secret.
+Secrets: OWNER_BOOTSTRAP_TRIGGER (8+ حروف)، TURNSTILE_SITE_KEY/SECRET_KEY، GOOGLE_CLIENT_ID، FACEBOOK_APP_SECRET، EMAIL_VERIFICATION_PEPPER (32+)، BREVO_SENDER_EMAIL أو RESEND_FROM_EMAIL؛ حوّل OWNER_TELEGRAM_DIAGNOSTIC_KEY إلى Secret.
 فيسبوك (Live): في Data Deletion Instructions URL ضع `https://<موقعك>/?legal=privacy`، وفي Valid OAuth Redirect URIs رابط `/api/auth/facebook/callback`.
 R2: فعّل الخدمة، أنشئ Bucket، فك التعليق عن `r2_buckets` في wrangler.jsonc. احذف: DEEPSEEK_API_KEY، ZAPIER_WEBHOOK_URL، TELEGRAM_TOKEN.
 

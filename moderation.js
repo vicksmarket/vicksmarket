@@ -56,7 +56,7 @@
     if (!HEX.test(String(id || ''))) return;
     var m = me(); if (m && m.id === id) { toast('لا يمكنك حظر حسابك.'); return; }
     ctx = { id: id, name: String(name || '') };
-    openModal('حظر التاجر', '<div class="vm-rp"><p class="vm-rp-lead">لن تظهر لك منتجات أو قصص «' + esc(ctx.name || 'هذا التاجر') + '» بعد الآن. </p>' +
+    openModal('حظر التاجر', '<div class="vm-rp"><p class="vm-rp-lead">لن تظهر لك منتجات أو قصص «' + esc(ctx.name || 'هذا التاجر') + '» بعد الآن. يمكنك إلغاء الحظر في أي وقت من «المحظورون» أسفل الصفحة.</p>' +
       '<div class="vm-rp-actions"><button type="button" class="vm-rp-send is-danger" onclick="vmConfirmBlock()"><i class="fa-solid fa-ban"></i><span>تأكيد الحظر</span></button><button type="button" class="vm-rp-cancel" onclick="closeModal()">إلغاء</button></div></div>');
   };
   window.vmConfirmBlock = async function () {
@@ -163,7 +163,7 @@
       el.className = last.className; el.addEventListener('click', function (e) { e.preventDefault(); handler(); });
       last.insertAdjacentElement('afterend', el);
     }
-    ensure('vm-foot-blocked', 'المحظورون', window.vmOpenBlocked, false);
+    ensure('vm-foot-blocked', 'المحظورون', window.vmOpenBlocked, true);
     var m = me(); ensure('vm-foot-reports', 'البلاغات', window.vmOpenReports, !!(m && m.role === 'owner'));
   }
 

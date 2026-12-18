@@ -67,7 +67,7 @@
     markComplaintResolved=id=>communityAction(id,'moderate',{status:'resolved',reply:'تمت مراجعة الشكوى وحلّها.'});
     setMerchantVerificationBadge=function(){showToast('توثيق التجار يحتاج مسار اعتماد موثوقًا على الخادم؛ لم تُمنح شارة محلية.');};
     async function platformOperations(){try{const r=await vicksApiRequest('/api/owner/operations');const yes=v=>v?'جاهز / مفعّل':'غير جاهز / غير مفعّل',rows=[['قاعدة البيانات',yes(r.database)],['النشر',yes(r.publishing.enabled&&r.publishing.schemaReady&&r.publishing.mediaReady)],['الشكاوى والاقتراحات',yes(r.community.enabled&&r.community.schemaReady)],['متغير الحذف والجداول',yes(r.deletion.enabled&&r.deletion.schemaReady)],['Cron حديث',yes(r.deletion.schedulerReady)],['آخر تنظيف',r.deletion.lastSuccessAt?new Date(r.deletion.lastSuccessAt).toLocaleString('ar-EG'):'لم يسجل'],['طلبات حذف قائمة',r.deletion.pendingAccounts],['ملفات حذف تنتظر التنظيف',r.deletion.mediaQueue+r.communityMediaQueue],['البريد',yes(r.email.emailSendingEnabled)],['تأكيد البريد',yes(r.email.verificationEnabled)],['Turnstile',yes(r.email.turnstileEnabled)]];openModal('حالة الخدمات — للمالك فقط','<dl class="space-y-3">'+rows.map(([k,v])=>'<div class="flex justify-between gap-4 border-b pb-2 text-sm"><dt>'+k+'</dt><dd>'+escapeHtml(String(v))+'</dd></div>').join('')+'</dl><p class="mt-4 text-xs leading-7">فحص إعدادات ونبضة تشغيل، وليس ضمانًا لنجاح البريد أو الدفع أو كل ملفات التخزين. لا تُعرض مفاتيح سرية.</p>');}catch(e){showToast(e.message);}}
-    function platformPreservedServiceHints(){const note='خدمة مؤجلة — الأيقونة محفوظة';for(const el of document.querySelectorAll('[onclick="authHandleSocialLogin(\'Facebook\')"]')){el.title=note;el.setAttribute('aria-description','غير مربوط بالخادم؛ استخدم البريد وكلمة المرور.');el.querySelectorAll('[data-service-hint]').forEach(n=>n.remove());}
+    function platformPreservedServiceHints(){const note='خدمة مؤجلة — الأيقونة محفوظة';for(const el of document.querySelectorAll('[onclick="authHandleSocialLogin(\'Facebook\')"]')){el.title=note;el.setAttribute('aria-description','غير مربوط بالخادم؛ استخدم البريد وكلمة المرور.');if(!el.querySelector('[data-service-hint]')){const n=document.createElement('small');n.dataset.serviceHint='1';n.textContent='غير مفعّل';el.append(n);}}
       for(const el of document.querySelectorAll('[aria-label="رفع صورة من الجهاز"],[aria-label="فتح الكاميرا للبحث بالصور"]')){el.title='البحث بالصور غير مهيأ بعد';el.setAttribute('aria-description',el.title);}
       const signup=document.getElementById('authSignupForm');if(signup)for(const input of signup.querySelectorAll('[required]')){const label=signup.querySelector('label[for="'+input.id+'"]');if(label&&!label.dataset.required){label.dataset.required='1';label.append(' *');}}
       const hint=document.getElementById('authSignupPhone');if(hint)hint.setAttribute('inputmode','tel');
@@ -108,71 +108,3 @@
       }catch(e){showToast(e.message||'تعذر فتح المتجر.');}
     }
     window.addEventListener('load',()=>{platformOpenMerchantLink();},{once:true});
-
-/* ui-request:shared-headers — reuse the home brand, preserve page actions and back handlers. */
-(function(){
-  var selectors=['#auth-portal-view > header','#control-panel-view > header','#vipModal > header','#merchant-profile-page-view > div:first-child','#vicks-ai-page-view > header','#suggestions-page-view > div:first-child','#complaints-page-view > div:first-child','#accountDeletionRulesPage > header','#legalPage > header','#publishingPage > header'];
-  function normalize(h){
-    if(!h||h.dataset.vmUnifiedHeader)return;
-    var home=document.querySelector('#app-root > header');
-    if(!home)return;
-    var originalBrand=home.querySelector('button[aria-label="VICKS MARKET Home"]');if(!originalBrand)return;
-    h.dataset.vmUnifiedHeader='1';
-    var back=[].find.call(h.querySelectorAll('button,a[role="button"]'),function(b){return /رجوع|عودة|العودة/.test(b.getAttribute('aria-label')||b.title||b.textContent);});
-    var actions=[].filter.call(h.querySelectorAll('button'),function(b){
-      if(b===back||b.querySelector('[data-site-logo],.vm-publish-header-logo'))return false;
-      var on=b.getAttribute('onclick')||'';
-      return !/toggleDarkMode|toggleHeaderSearchBar|openAccountOrProfilePage/.test(on)&&!!on;
-    });
-    var labels=[].filter.call(h.querySelectorAll('h1,h3,#headerStoreName,#merchant-profile-top-handle,#suggestions-page-total-badge,#complaints-page-total-badge,#vipModalPointsBalance'),function(n){return !actions.some(function(a){return a.contains(n);});});
-    var row=document.createElement('div');row.className='vm-shared-header-row';
-    var identity=document.createElement('div');identity.className='vm-shared-header-identity';
-    if(!back){back=document.createElement('button');back.type='button';back.setAttribute('aria-label','رجوع');back.innerHTML=typeof platformArrow==='string'?platformArrow:'→';back.onclick=function(){if(typeof pubClose==='function'&&h.closest('#publishingPage'))pubClose();};}
-    back.classList.add('vm-shared-header-back');identity.appendChild(back);
-    var brand=originalBrand.cloneNode(true);brand.removeAttribute('onclick');brand.removeAttribute('aria-label');brand.className='vm-shared-header-brand';brand.setAttribute('aria-label','رجوع');brand.onclick=function(){back.click();};
-    identity.appendChild(brand);row.appendChild(identity);
-    var tools=document.createElement('div');tools.className='vm-shared-header-tools';actions.forEach(function(a){tools.appendChild(a);});row.appendChild(tools);
-    var context=document.createElement('div');context.className='vm-shared-header-context';labels.forEach(function(n){context.appendChild(n.id==='vipModalPointsBalance'?n.parentElement:n);});
-    h.replaceChildren(row);if(context.children.length)h.appendChild(context);
-    h.classList.add('vm-shared-header');
-  }
-  function sync(){selectors.forEach(function(s){normalize(document.querySelector(s));});}
-  window.vmSyncSharedHeaders=sync;
-  sync();var pending=false;new MutationObserver(function(){if(pending)return;pending=true;requestAnimationFrame(function(){pending=false;sync();});}).observe(document.body,{subtree:true,childList:true});
-})();
-/* ui-followup:global-bot — overlay the existing assistant without closing or resetting the current page. */
-(function(){
-  var opened=false,previousFocus=null,previousOverflow='',attributes=null;
-  var page=document.getElementById('vicks-ai-page-view');
-  var bot=document.getElementById('floating-assistant-btn');
-  if(!page||!bot)return;
-  var previousClose=window.closeVicksAiPage;
-  function close(){
-    if(!opened)return;opened=false;
-    document.body.classList.remove('vm-global-ai-open');document.body.style.overflow=previousOverflow;
-    ['role','aria-modal','aria-label'].forEach(function(k){if(attributes[k]===null)page.removeAttribute(k);else page.setAttribute(k,attributes[k]);});
-    bot.setAttribute('aria-expanded','false');
-    if(previousFocus&&previousFocus.isConnected)previousFocus.focus({preventScroll:true});
-  }
-  window.vmToggleGlobalAssistant=function(){
-    if(opened){close();return;}
-    // If the standalone assistant is already open, do not create a second chat.
-    if(document.body.classList.contains('ai-chat-view-active')){document.getElementById('vicks-ai-input')?.focus();return;}
-    previousFocus=document.activeElement;previousOverflow=document.body.style.overflow;
-    attributes={};['role','aria-modal','aria-label'].forEach(function(k){attributes[k]=page.getAttribute(k);});
-    opened=true;document.body.classList.add('vm-global-ai-open');document.body.style.overflow='hidden';
-    page.setAttribute('role','dialog');page.setAttribute('aria-modal','true');page.setAttribute('aria-label','مساعد فيكس ماركت');bot.setAttribute('aria-expanded','true');
-    renderVicksAiChat();requestAnimationFrame(function(){document.getElementById('vicks-ai-input')?.focus();});
-  };
-  window.closeVicksAiPage=function(restoreStore){if(opened){close();return;}return previousClose(restoreStore);};
-  bot.setAttribute('aria-expanded','false');bot.setAttribute('aria-controls','vicks-ai-page-view');
-  document.addEventListener('keydown',function(e){
-    if(!opened)return;
-    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();return;}
-    if(e.key!=='Tab')return;
-    var list=[].filter.call(page.querySelectorAll('button,a[href],input,textarea,select,[tabindex]'),function(x){return !x.disabled&&x.tabIndex>=0&&x.getClientRects().length;});list.push(bot);
-    var first=list[0],last=list[list.length-1];
-    if(e.shiftKey&&(document.activeElement===first||!page.contains(document.activeElement)&&document.activeElement!==bot)){e.preventDefault();last.focus();}
-    else if(!e.shiftKey&&(document.activeElement===last||!page.contains(document.activeElement)&&document.activeElement!==bot)){e.preventDefault();first.focus();}
-  },true);
-})();

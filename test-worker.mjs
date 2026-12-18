@@ -76,6 +76,15 @@ r=await call('/api/owner/gate',{method:'POST',json:{value:'correct-horse-battery
 ok('gate accepts the secret',r.s===200&&r.b.ok===true,JSON.stringify([r.s,r.b]));
 r=await call('/api/owner/gate',{method:'POST',json:{value:'wrong-phrase-123'},ip:'7.7.7.7'});
 ok('gate rejects wrong phrase',r.s===200&&r.b.ok===false,JSON.stringify([r.s,r.b]));
+env.OWNER_BOOTSTRAP_TRIGGER='momMOM2023#';
+r=await call('/api/owner/gate',{method:'POST',json:{value:'momMOM2023#'},ip:'7.7.7.9'});
+ok('gate accepts an 11-character phrase',r.s===200&&r.b.ok===true,JSON.stringify([r.s,r.b]));
+r=await call('/api/owner/gate',{method:'POST',json:{value:'momMOM2023'},ip:'7.7.7.9'});
+ok('gate rejects a near-miss phrase',r.s===200&&r.b.ok===false,JSON.stringify([r.s,r.b]));
+env.OWNER_BOOTSTRAP_TRIGGER='short12';
+r=await call('/api/owner/gate',{method:'POST',json:{value:'short12'},ip:'7.7.7.9'});
+ok('gate refuses phrases under 8 characters',r.s===200&&r.b.ok===false,JSON.stringify([r.s,r.b]));
+env.OWNER_BOOTSTRAP_TRIGGER='correct-horse-battery';
 delete env.OWNER_BOOTSTRAP_TRIGGER;
 r=await call('/api/owner/gate',{method:'POST',json:{value:'correct-horse-battery'},ip:'7.7.7.7'});
 ok('gate closed when secret unset',r.s===200&&r.b.ok===false,JSON.stringify([r.s,r.b]));
