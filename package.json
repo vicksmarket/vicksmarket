@@ -5,6 +5,8 @@
   "scripts": {
     "test": "node --experimental-sqlite test-worker.mjs && node --experimental-sqlite test-schema.mjs && node --experimental-sqlite test-moderation.mjs",
     "deploy": "npx wrangler deploy",
-    "dev": "npx wrangler dev"
+    "dev": "npx wrangler dev",
+    "secrets": "node scripts/set-secrets.mjs",
+    "secrets:dry": "node scripts/set-secrets.mjs --dry-run"
   }
 }
