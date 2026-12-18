@@ -21,9 +21,36 @@
   "ai": {
     "binding": "AI"
   },
+  // Plain (non-secret) settings, deployed with every release. Values MUST be strings ("true", not true).
+  // Secrets (keys/tokens) are NOT here: fill secrets.local.json and run `npm run secrets` (see SETUP.md).
+  // Never define the same name both here and as a Secret.
+  "vars": {
+    "PUBLIC_PUBLISHING_ENABLED": "true",
+    "SIGNUP_FOUNDATION_ENABLED": "true",
+    "EMAIL_VERIFICATION_ENABLED": "true",
+    "EMAIL_DELIVERY_ENABLED": "true",
+    "COMMUNITY_ENABLED": "true",
+    "ACCOUNT_DELETION_ENABLED": "true",
+    // TEMPORARY: set both to "false" and redeploy right after the first successful owner login.
+    "OWNER_BOOTSTRAP_ENABLED": "true",
+    "OWNER_TEMP_LOGIN_ENABLED": "true",
+    "SEED_DEMO_DATA": "false",
+    "TURNSTILE_ENABLED": "false",
+    "MERCHANT_TELEGRAM_NOTIFICATIONS_ENABLED": "false",
+    "OWNER_BOOTSTRAP_ORIGIN": "https://vicksmarket.vicksmarket.workers.dev",
+    "GOOGLE_REDIRECT_URI": "https://vicksmarket.vicksmarket.workers.dev/api/auth/google/callback",
+    "FACEBOOK_REDIRECT_URI": "https://vicksmarket.vicksmarket.workers.dev/api/auth/facebook/callback",
+    "OWNER_TELEGRAM_CHAT_ID": "6385804881"
+  },
   // Cron: account-deletion (7 days) + community cleanup run from scheduled() in worker.js
   "triggers": { "crons": ["17 */6 * * *"] },
-  // After enabling R2 in the dashboard and creating the bucket, uncomment:
+  // KV storage for uploaded media (images/audio/video up to 25 MiB each). The binding name MUST be exactly "vicks_storage".
+  // 1) Cloudflare -> Storage & Databases -> KV -> open your namespace and copy its ID.
+  // 2) Replace PASTE_KV_NAMESPACE_ID_HERE below and remove the "//" at the start of the line, then commit.
+  // Keep this line in the file: a deploy from this config replaces bindings that were added only in the dashboard.
+  // "kv_namespaces": [{ "binding": "vicks_storage", "id": "PASTE_KV_NAMESPACE_ID_HERE" }],
+  // Optional alternative to KV (R2 has no 25 MiB limit). If both exist, R2 (MEDIA) is used:
   // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "vicksmarket-media" }],
+  "observability": { "enabled": true },
   "keep_vars": true
 }

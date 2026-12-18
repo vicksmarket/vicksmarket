@@ -19,7 +19,7 @@ const wrap=(sql)=>{const st=db.prepare(sql);let args=[];const o={bind(...a){args
 const DB={prepare:wrap,async batch(list){return list.map(s=>s._exec());}};
 let mails=[];
 globalThis.fetch=async(url,opt)=>{mails.push(JSON.parse(opt.body));return new Response('{}',{status:201});};
-const env={DB,ASSETS:{fetch:()=>new Response('x')},EMAIL_VERIFICATION_PEPPER:'p'.repeat(40),BREVO_API_KEY:'k',BREVO_SENDER_EMAIL:'s@x.io',PUBLIC_PUBLISHING_ENABLED:'true'};
+const env={DB,AUTO_MIGRATE:'false',ASSETS:{fetch:()=>new Response('x')},EMAIL_VERIFICATION_PEPPER:'p'.repeat(40),BREVO_API_KEY:'k',BREVO_SENDER_EMAIL:'s@x.io',PUBLIC_PUBLISHING_ENABLED:'true'};
 const call=async(path,{method='GET',json,ip='1.1.1.1',headers={}}={})=>{
   const h={'cf-connecting-ip':ip,origin:'https://t.test',...headers};
   if(json)h['content-type']='application/json';
@@ -34,8 +34,17 @@ ok('catalog 200 + cache',r.s===200&&/max-age=30/.test(r.h.get('cache-control')||
 db.prepare("INSERT INTO vm_accounts(id,email,password_hash,password_salt,role,created_at) VALUES('1000000002','m@b.co','h','s','merchant',1)").run();
 const tok='ab'.repeat(32);db.prepare('INSERT INTO vm_sessions VALUES(?,?,?)').run(await digest(tok),'1000000002',9999999999999);
 for(const p of ['/api/payments/start','/api/secure/action']){r=await call(p,{method:'POST',json:{},headers:{cookie:'__Host-vm_session='+tok}});ok(p+' stays 503',r.s===503,JSON.stringify([r.s,r.b]));}
+// 2b) AI chat is open to anonymous visitors (no session), needs the AI binding
+r=await call('/api/ai/chat',{method:'POST',json:{prompt:'مرحبا'}});
+ok('AI without binding -> 503 (not 401)',r.s===503,JSON.stringify([r.s,r.b]));
+env.AI={async run(){return {response:'أهلا بك'};}};
+r=await call('/api/ai/chat',{method:'POST',json:{prompt:'مرحبا'},ip:'9.9.9.9'});
+ok('AI works for anonymous visitor',r.s===200&&r.b?.text==='أهلا بك',JSON.stringify([r.s,r.b]));
+r=await call('/api/ai/chat',{method:'POST',json:{prompt:'x'},ip:'9.9.9.8',headers:{origin:'https://evil.test'}});
+ok('AI rejects cross-origin',r.s===403,JSON.stringify([r.s,r.b]));
+delete env.AI;
 // 3) social route without config -> safe error
-r=await call('/api/auth/social/facebook');ok('facebook start w/o config -> 503',r.s===503,JSON.stringify([r.s,r.b]));
+r=await call('/api/auth/social/facebook');ok('facebook start w/o config -> friendly redirect',r.s===303||r.s===302,JSON.stringify([r.s,r.b]));
 // 4) recovery flow
 db.prepare("INSERT INTO vm_accounts(id,email,password_hash,password_salt,role,created_at) VALUES('1000000001','a@b.co','oldhash','oldsalt','merchant',1)").run();
 db.prepare("INSERT INTO vm_sessions VALUES('h1','1000000001',9999999999999)").run();

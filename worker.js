@@ -1,4 +1,6 @@
+import { ensureSchema, normalizeEnv, bindingStatus, DB_MISSING_MESSAGE } from './schema.js';
 import { handleOwnerTemporary } from './owner-temporary-server.js';
+import { handleModeration } from './moderation-server.js';
 import { handleCommunity, communityReady, communityMaintenance } from './community-server.js';
 import { deletionTableExists, accountDeletion, purgeAccount, runDeletionMaintenance, handleAccountDeletion } from './account-deletion-server.js';
 import { handlePublishing } from './publishing-server.js';
@@ -78,7 +80,7 @@ function checkOrigin(request) {
   if (request.headers.get('sec-fetch-site') === 'cross-site') throw new HttpError(403, 'مصدر الطلب غير مسموح');
 }
 function requireDatabase(env) {
-  if (!env.DB || typeof env.DB.prepare !== 'function') throw new HttpError(503, 'ربط قاعدة البيانات DB غير متاح');
+  if (!env.DB || typeof env.DB.prepare !== 'function') throw new HttpError(503, DB_MISSING_MESSAGE);
 }
 const blockedKeys = new Map();
 function tooMany(ms) { return new HttpError(429, 'محاولات كثيرة، حاول لاحقاً', Math.max(1, Math.ceil(ms / 1000))); }
@@ -291,7 +293,8 @@ async function handleFacebook(request, env, ctx = {}) {
   // ---- بداية الدخول: تحويل المستخدم لصفحة موافقة Facebook ----
   if (url2.pathname === "/api/auth/facebook/start") {
     checkOrigin(request);
-    const config2 = facebookConfig(request, env);
+    let config2;
+    try { config2 = facebookConfig(request, env); } catch (error) { if (error instanceof HttpError && error.status === 503) return redirect("/?vm_google_error=facebook_not_configured", [facebookCookie()]); throw error; }
     await limit(request, env, "facebook-start", 10, 9e5);
     const state = randomHex();
     const accepted = url2.searchParams.get("privacyAccepted") === "1" && url2.searchParams.get("legalVersion") === LEGAL_VERSION;
@@ -371,14 +374,15 @@ async function handleFacebook(request, env, ctx = {}) {
 
 
 function ownerTrigger(env, value) {
-  const secret = env.OWNER_BOOTSTRAP_TRIGGER; // Secret, 12+ chars; never stored in the repo
-  return typeof secret === 'string' && secret.length >= 12 && typeof value === 'string' && equal(value, secret);
+  const secret = env.OWNER_BOOTSTRAP_TRIGGER; // Secret, 11+ chars; never stored in the repo
+  return typeof secret === 'string' && secret.length >= 11 && typeof value === 'string' && equal(value, secret);
 }
 async function handleGoogle(request, env, ctx = {}) {
   const url = new URL(request.url);
   if (url.pathname === '/api/auth/google/start') {
     checkOrigin(request);
-    const config = googleConfig(request, env);
+    let config;
+    try { config = googleConfig(request, env); } catch (error) { if (error instanceof HttpError && error.status === 503) return redirect('/?vm_google_error=google_not_configured', [googleCookie()]); throw error; }
     await limit(request, env, 'google-start', 10, 900000);
     const state = randomHex(); const accepted=url.searchParams.get('privacyAccepted')==='1'&&url.searchParams.get('legalVersion')===LEGAL_VERSION; const nonce = randomHex()+(accepted?'.legal-'+LEGAL_VERSION:''); const verifier = randomHex();
     await env.DB.batch([
@@ -845,12 +849,29 @@ async function signupFoundationRoute(request,env,path){
   throw new HttpError(404,'المسار غير موجود');
 }
 
+async function prepareDatabase(env) {
+  try { await ensureSchema(env); }
+  catch (error) {
+    if (error?.code === 'DB_MISSING') throw new HttpError(503, DB_MISSING_MESSAGE);
+    console.error('Vicks schema init failed:', String(error?.message || error).slice(0, 300));
+    throw new HttpError(503, 'تعذرت تهيئة جداول قاعدة البيانات تلقائيًا (SCHEMA_INIT_FAILED). تأكد أن D1 المربوطة هي vicks_market وراجع Logs في Cloudflare، أو اضبط AUTO_MIGRATE=false وطبّق ملفات الجداول يدويًا.');
+  }
+}
+
 export async function handleApi(request, env, ctx = {}) {
+  env = normalizeEnv(env);
   const { pathname, searchParams } = new URL(request.url);
+  if (pathname === '/api/system/status' && request.method === 'GET') {
+    // Public, read-only and secret-free: only binding names and ok/missing states.
+    if (env.DB && typeof env.DB.prepare === 'function') { try { await ensureSchema(env); } catch { /* reported below */ } }
+    const status = await bindingStatus(env, searchParams.get('deep') === '1');
+    return json(status, status.ok ? 200 : 503, { 'Cache-Control': 'no-store' });
+  }
   if (pathname === '/api/auth/signup/config' && request.method === 'GET') return json(signupPublicConfig(request,env));
   if(pathname.startsWith('/api/owner/temporary/'))return handleOwnerTemporary(request,env,{HttpError,json,body,limit,digest,randomHex,passwordHash,equal,secureInteger,privateOwnerChat,ownerTelegram,publicAccount,sessionCookie,SESSION_MS,notifyOwnerLogin});
   if (pathname === '/api/health' && request.method === 'GET') {
     requireDatabase(env);
+    await prepareDatabase(env);
     await env.DB.prepare('SELECT 1 AS ok').first();
     const tables = await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('vm_accounts','vm_sessions','vm_merchant_state','vm_rate_limits')").first();
     const ready = tables?.n === 4;
@@ -862,11 +883,13 @@ export async function handleApi(request, env, ctx = {}) {
   }
   if(pathname==='/api/legal/config'&&request.method==='GET')return json({ok:true,version:LEGAL_VERSION,privacyUrl:'/?legal=privacy',termsUrl:'/?legal=terms',draft:!env.PRIVACY_CONTACT_EMAIL,contactEmail:env.PRIVACY_CONTACT_EMAIL||null});
   requireDatabase(env);
+  await prepareDatabase(env);
   if (pathname === '/api/catalog' || pathname.startsWith('/api/publishing/') || pathname.startsWith('/api/media/') || pathname === '/api/merchant/publications' || pathname.startsWith('/api/merchant/publications/') || /^\/api\/products\/[a-f0-9]{32}(?:\/rating)?$/.test(pathname)) {
     return handlePublishing(request,env,{HttpError,json,body,text,session,limit,randomHex,digest,readState});
   }
   if(['/api/account/deletion','/api/account/deletion/request'].includes(pathname))return handleAccountDeletion(request,env,{HttpError,json,session,body,limit,passwordHash,equal,digest});
   if(pathname.startsWith('/api/community/'))return handleCommunity(request,env,{HttpError,json,session,body,text,limit,randomHex});
+  if(pathname==='/api/reports'||pathname==='/api/blocks'||pathname.startsWith('/api/moderation/'))return handleModeration(request,env,{HttpError,json,session,body,text,limit,digest,randomHex});
   if(pathname==='/api/owner/operations'&&request.method==='GET'){
     const u=await session(request,env);if(u.role!=='owner')throw new HttpError(403,'هذه الصفحة للمالك فقط');
     const schema=await deletionTableExists(env),heartbeat=schema?await env.DB.prepare('SELECT last_success_at FROM vm_deletion_maintenance WHERE id=1').first():null;
@@ -998,16 +1021,18 @@ export async function handleApi(request, env, ctx = {}) {
     return json({ ok: false, verified: false, error: 'الأسعار والدفع ومنح المزايا لم تُضبط على الخادم بعد؛ لم يتم خصم أو إضافة أي رصيد.' }, 503);
   }
   if (pathname === '/api/ai/chat' && request.method === 'POST') {
-    await session(request, env); await limit(request, env, 'ai', 20, 3600000);
+    // Open to everyone (no login). Abuse is bounded by same-origin checks + a per-IP hourly limit.
+    checkOrigin(request); await limit(request, env, 'ai', 30, 3600000);
     if (!env.AI?.run) throw new HttpError(503, 'خدمة AI غير مربوطة');
     const data = await body(request);
     if (data.image) throw new HttpError(501, 'تحليل الصور غير مهيأ');
     const prompt = text(data.prompt, 'prompt', 2000, 1);
-    const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', { messages: [{ role: 'user', content: prompt }], max_tokens: 400 });
+    const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', { messages: [{ role: 'system', content: 'أنت Vicks AI مساعد متجر فيكس ماركت. أجب بالعربية بإيجاز ووضوح ولباقة، وساعد المستخدم في البحث عن المنتجات والعروض والتواصل مع التجار. لا تذكر معلومات دفع أو بيانات خاصة ولا تدّعِ أنك نفّذت طلبًا أو شراءً.' }, { role: 'user', content: prompt }], max_tokens: 400 });
     if (typeof result?.response !== 'string') throw new HttpError(502, 'تعذر الحصول على رد من AI');
     return json({ ok: true, text: result.response });
   }
   if (pathname === '/api/search/visual') return json({ ok: false, error: 'البحث بالصور غير مهيأ' }, 501);
+  if (pathname === '/api/owner/gate' && request.method === 'GET') return json({ ok: false, gate: 'v3-min11', configured: typeof env.OWNER_BOOTSTRAP_TRIGGER === 'string' && env.OWNER_BOOTSTRAP_TRIGGER.length >= 11 });
   if (pathname === '/api/owner/gate' && request.method === 'POST') {
     checkOrigin(request);
     await limit(request, env, 'owner-gate', 8, 600000);
@@ -1057,8 +1082,9 @@ export async function handleApi(request, env, ctx = {}) {
   return json({ ok: false, error: 'المسار غير موجود' }, 404);
 }
 export default {
-  async scheduled(controller,env,ctx){const task=(async()=>{await runDeletionMaintenance(env);await communityMaintenance(env);})();if(ctx?.waitUntil){ctx.waitUntil(task);return;}await task;},
+  async scheduled(controller,env,ctx){env=normalizeEnv(env);const task=(async()=>{await runDeletionMaintenance(env);await communityMaintenance(env);})();if(ctx?.waitUntil){ctx.waitUntil(task);return;}await task;},
   async fetch(request, env, ctx) {
+    env = normalizeEnv(env);
     const path = new URL(request.url).pathname;
     if ((path === '/owner-telegram-check' || path === '/api/owner/telegram-check') && request.method === 'GET') return diagnosticPage();
     if (path === '/api' || path.startsWith('/api/')) {
@@ -1071,7 +1097,7 @@ export default {
       }
     }
     // Defense in depth in addition to .assetsignore: never publish server/config/test source.
-    if (/(?:^|\/)(?:(?:worker|publishing-server|account-deletion-server|community-server|owner-temporary-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
+    if (/(?:^|\/)(?:(?:worker|schema|moderation-server|publishing-server|account-deletion-server|community-server|owner-temporary-server)\.js|wrangler\.[^/]+|server-reference\.js|package[^/]*\.json|[^/]*\.sql|[^/]*\.md|\.[^/]+)$/.test(path) || /^\/(?:migrations|tests|tools)\//.test(path)) return new Response('Not found', { status: 404 });
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
   },
 };

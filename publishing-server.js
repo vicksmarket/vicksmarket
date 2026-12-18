@@ -16,7 +16,7 @@ const TYPES={image:['image/jpeg','image/png','image/webp','image/gif'],video:['v
 const baseActive="p.deleted=0 AND (p.expires_at IS NULL OR p.expires_at>?)";
 const idOK=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const url=id=>'/api/media/'+id;
-const config=env=>({ok:true,enabled:env.PUBLIC_PUBLISHING_ENABLED==='true',mediaReady:!!(env.MEDIA?.put&&env.MEDIA?.get),malls:PUBLISH_MALLS,categories:CATEGORIES,limits:LIMITS,storyLifetimeHours:24});
+const config=env=>({ok:true,enabled:env.PUBLIC_PUBLISHING_ENABLED==='true',mediaReady:!!(env.MEDIA?.put&&env.MEDIA?.get),malls:PUBLISH_MALLS,categories:CATEGORIES,limits:Object.fromEntries(Object.entries(LIMITS).map(([k,v])=>[k,Math.min(v,env.MEDIA?.maxBytes||Infinity)])),storyLifetimeHours:24});
 export function mediaSignature(kind,type,b){
  const ascii=(start,n)=>String.fromCharCode(...b.slice(start,start+n));
  if(type==='image/jpeg')return b[0]===255&&b[1]===216&&b[2]===255;
@@ -83,7 +83,7 @@ export async function handlePublishing(request,env,h){
   return json({ok:true,items:await dtoMany(data.filter(p=>!p.expires_at||p.expires_at>now))});
  }
  if(path==='/api/publishing/upload'&&method==='POST'){
-  const user=await merchant();if(!env.MEDIA?.put)fail(503,'تخزين الملفات MEDIA غير مربوط بعد؛ لم يتم رفع الملف.');
+  const user=await merchant();if(!env.MEDIA?.put)fail(503,'لا توجد مساحة لتخزين الملفات: اربط KV باسم vicks_storage (أو R2 باسم MEDIA) من Settings ← Bindings ثم أعد النشر؛ لم يتم رفع الملف.');
   await limit(request,env,'media-upload-account',40,3600000,user.id);await limit(request,env,'media-upload-ip',80,3600000);
   const kind=request.headers.get('x-media-kind'),rawType=request.headers.get('content-type')?.split(';')[0].trim().toLowerCase(),type=({'audio/x-m4a':'audio/mp4','audio/x-wav':'audio/wav','audio/wave':'audio/wav','image/jpg':'image/jpeg'})[rawType]||rawType;
   if(!TYPES[kind]?.includes(type))fail(415,'نوع الملف غير مدعوم. استخدم JPEG/PNG/WebP/GIF أو MP4/WebM أو MP3/WAV/OGG/M4A/AAC.');
@@ -96,7 +96,7 @@ export async function handlePublishing(request,env,h){
     db.prepare('DELETE FROM vm_media WHERE id=? AND account_id=? AND NOT EXISTS(SELECT 1 FROM vm_publication_assets WHERE media_id=?) RETURNING object_key').bind(old.id,user.id,old.id),
    ]);if(removed[1].results.length){try{await env.MEDIA.delete(old.object_key);}catch{ /* No active publication references it; storage operator can sweep orphan objects. */ }}}
   }
-  const bytes=await readBytes(request,LIMITS[kind],E);if(!mediaSignature(kind,type,bytes))fail(415,'محتوى الملف لا يطابق نوعه؛ لم يُقبل الملف.');
+  const bytes=await readBytes(request,Math.min(LIMITS[kind],env.MEDIA?.maxBytes||Infinity),E);if(!mediaSignature(kind,type,bytes))fail(415,'محتوى الملف لا يطابق نوعه؛ لم يُقبل الملف.');
   // Reserve quota in D1 before external storage; concurrent uploads cannot bypass the quota.
   const id=randomHex(16),key='merchant/'+user.id+'/'+id;
   const reserve=await db.prepare(`INSERT INTO vm_media(id,account_id,object_key,kind,content_type,bytes,created_at) SELECT ?,?,?,?,?,?,? WHERE COALESCE((SELECT SUM(bytes) FROM vm_media WHERE account_id=?),0)+?<=? RETURNING id`).bind(id,user.id,key,kind,type,bytes.length,now,user.id,bytes.length,200*1024*1024).first();
@@ -145,7 +145,7 @@ export async function handlePublishing(request,env,h){
    await db.prepare('UPDATE vm_publications SET deleted=1,updated_at=? WHERE id=? AND account_id=?').bind(now,existing.id,user.id).run();return json({ok:true,deleted:true});
   }
   if(existing?.expires_at && existing.expires_at<=now)fail(410,'انتهت صلاحية الستوري؛ أنشئ ستوري جديدًا');
-  if(!env.MEDIA?.get||!env.MEDIA?.put)fail(503,'تخزين الملفات لم يكتمل ربطه؛ لم يتم نشر محتوى أو خصم نقاط.');
+  if(!env.MEDIA?.get||!env.MEDIA?.put)fail(503,'لا توجد مساحة لتخزين الملفات: اربط KV باسم vicks_storage (أو R2 باسم MEDIA) ثم أعد النشر؛ لم يتم نشر محتوى أو خصم نقاط.');
   for(const key of ['rating','stars','points','sellerId','accountId'])if(input[key]!==undefined)fail(400,'التقييم والرصيد وهوية التاجر ليست حقول نشر قابلة للتعديل');
   if(!idOK(input.requestId))fail(400,'مفتاح محاولة النشر غير صالح');const kind=existing?.kind||input.kind;if(!['product','story'].includes(kind))fail(400,'نوع نشر غير صحيح');
   const ids=[],data={};let mall=null,cost=0;
