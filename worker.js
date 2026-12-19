@@ -377,6 +377,68 @@ function ownerTrigger(env, value) {
   const secret = env.OWNER_BOOTSTRAP_TRIGGER; // Secret, 8+ chars; never stored in the repo
   return typeof secret === 'string' && secret.length >= 8 && typeof value === 'string' && equal(value, secret);
 }
+
+// Owner login failure counter (KV binding vicks_storage). Key = CF-Connecting-IP, TTL 900 s.
+// The 5th failed (or rate-blocked) owner login from one IP sends ONE e-mail alert; a successful login resets it.
+// Best effort only: any KV/e-mail problem is swallowed so it can never block or break the login itself.
+const OWNER_FAIL_PREFIX = 'owner-login-fail:', OWNER_FAIL_TTL_SECONDS = 900, OWNER_FAIL_ALERT_AT = 5;
+function ownerFailKey(request) { return OWNER_FAIL_PREFIX + (request.headers.get('cf-connecting-ip') || 'unknown'); }
+async function ownerLoginFailed(request, env, ctx) {
+  try {
+    const kv = env.vicks_storage;
+    if (!kv?.get || !kv?.put) { console.warn('owner-fail-counter: KV vicks_storage is not bound'); return; }
+    const key = ownerFailKey(request);
+    const count = (parseInt(await kv.get(key), 10) || 0) + 1;
+    await kv.put(key, String(count), { expirationTtl: OWNER_FAIL_TTL_SECONDS });
+    if (count === OWNER_FAIL_ALERT_AT) {
+      const task = sendOwnerFailAlert(env, request.headers.get('cf-connecting-ip') || 'unknown', count).catch(() => console.warn('owner-fail-alert: not sent'));
+      if (ctx?.waitUntil) ctx.waitUntil(task); else await task;
+    }
+  } catch { console.warn('owner-fail-counter: failed'); }
+}
+async function ownerLoginReset(request, env) {
+  try { if (env.vicks_storage?.delete) await env.vicks_storage.delete(ownerFailKey(request)); } catch { /* ignore */ }
+}
+function ownerAlertSender(env, provider) {
+  if (provider === 'brevo') return String(env.BREVO_SENDER_EMAIL || '').trim();
+  if (provider === 'resend') return (String(env.RESEND_FROM_EMAIL || '').match(/[^\s<>]+@[^\s<>]+/) || [''])[0];
+  return '';
+}
+async function sendOwnerFailAlert(env, ip, count) {
+  const providers = mailProviders(env);
+  if (!providers.length) { console.warn('owner-fail-alert: no e-mail provider configured'); return; }
+  // Recipient: PRIVACY_CONTACT_EMAIL, otherwise the address of the first enabled sender.
+  let to = String(env.PRIVACY_CONTACT_EMAIL || '').trim();
+  if (!to) for (const provider of providers) { to = ownerAlertSender(env, provider); if (to) break; }
+  if (!to) { console.warn('owner-fail-alert: no recipient (set PRIVACY_CONTACT_EMAIL)'); return; }
+  const now = new Date();
+  const subject = 'تنبيه أمني: محاولات دخول مالك فاشلة في Vicks Market';
+  const message = [
+    'تم تسجيل ' + count + ' محاولات دخول مالك فاشلة من نفس العنوان خلال 15 دقيقة.',
+    'عنوان IP: ' + ip,
+    'الوقت (UTC): ' + now.toISOString(),
+    'الوقت (القاهرة): ' + now.toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' }),
+    'إذا لم تكن أنت فلا إجراء مطلوب؛ الدخول ما زال محميًا بكلمة المرور وPIN والحد من المحاولات.',
+  ].join('\n');
+  for (const provider of providers) {
+    let url, headers = { 'Content-Type': 'application/json' }, payload;
+    if (provider === 'brevo') {
+      url = 'https://api.brevo.com/v3/smtp/email'; headers['api-key'] = env.BREVO_API_KEY;
+      payload = { sender: { email: env.BREVO_SENDER_EMAIL, name: 'Vicks Market' }, to: [{ email: to }], subject, textContent: message };
+    } else if (provider === 'resend') {
+      url = 'https://api.resend.com/emails'; headers.Authorization = 'Bearer ' + env.RESEND_API_KEY;
+      payload = { from: env.RESEND_FROM_EMAIL, to: [to], subject, text: message };
+    } else {
+      url = 'https://api.emailjs.com/api/v1.0/email/send';
+      payload = { service_id: env.EMAILJS_SERVICE_ID, template_id: env.EMAILJS_TEMPLATE_ID, user_id: env.EMAILJS_PUBLIC_KEY, accessToken: env.EMAILJS_PRIVATE_KEY, template_params: { to_email: to, to_name: 'Vicks Market', subject, message } };
+    }
+    try {
+      const r = await fetch(url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers, body: JSON.stringify(payload) });
+      if (r.body) await r.body.cancel();
+      if (r.ok) return;
+    } catch { /* try next provider */ }
+  }
+}
 async function handleGoogle(request, env, ctx = {}) {
   const url = new URL(request.url);
   if (url.pathname === '/api/auth/google/start') {
@@ -955,7 +1017,8 @@ export async function handleApi(request, env, ctx = {}) {
   }
   if ((pathname === '/api/auth/login' || pathname === '/api/owner/login') && request.method === 'POST') {
     const owner = pathname === '/api/owner/login';
-    await limit(request, env, owner ? 'owner-login' : 'login', owner ? 3 : 10, owner ? 10800000 : 900000);
+    try { await limit(request, env, owner ? 'owner-login' : 'login', owner ? 3 : 10, owner ? 10800000 : 900000); }
+    catch (error) { if (owner && error instanceof HttpError && error.status === 429) await ownerLoginFailed(request, env, ctx); throw error; } // blocked attempts still count
     const data = await body(request); const email = emailValue(data.email); const password = passwordValue(data.password, 1);
     const user = await env.DB.prepare('SELECT * FROM vm_accounts WHERE email=?').bind(email).first();
     // Use the same PBKDF2 work for a missing account; no demo credentials accepted.
@@ -967,11 +1030,11 @@ export async function handleApi(request, env, ctx = {}) {
       valid = valid && user.role === 'owner' && !!user.pin_hash && equal(pinHash, user.pin_hash);
       if (valid) valid = await ownerSelectedValue(user, data, env);
     }
-    if (!valid) throw new HttpError(401, 'بيانات الدخول غير صحيحة');
+    if (!valid) { if (owner) await ownerLoginFailed(request, env, ctx); throw new HttpError(401, 'بيانات الدخول غير صحيحة'); }
     const rateKey = await digest(`${owner ? 'owner-login' : 'login'}:${request.headers.get('cf-connecting-ip') || 'unknown'}`);
     await env.DB.prepare('DELETE FROM vm_rate_limits WHERE key=?').bind(rateKey).run();
     const response = await createSession(user, request, env);
-    if (owner) await notifyOwnerLogin(user, env);
+    if (owner) { await ownerLoginReset(request, env); await notifyOwnerLogin(user, env); }
     else queueMerchantLoginNotice(user, request, env, ctx);
     return response;
   }

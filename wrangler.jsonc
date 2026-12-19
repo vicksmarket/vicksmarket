@@ -48,7 +48,7 @@
   // 1) Cloudflare -> Storage & Databases -> KV -> open your namespace and copy its ID.
   // 2) Replace PASTE_KV_NAMESPACE_ID_HERE below and remove the "//" at the start of the line, then commit.
   // Keep this line in the file: a deploy from this config replaces bindings that were added only in the dashboard.
-  // "kv_namespaces": [{ "binding": "vicks_storage", "id": "PASTE_KV_NAMESPACE_ID_HERE" }],
+  "kv_namespaces": [{ "binding": "vicks_storage", "id": "PASTE_KV_NAMESPACE_ID_HERE" }],
   // Optional alternative to KV (R2 has no 25 MiB limit). If both exist, R2 (MEDIA) is used:
   // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "vicksmarket-media" }],
   "observability": { "enabled": true },
