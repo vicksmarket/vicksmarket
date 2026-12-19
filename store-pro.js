@@ -111,37 +111,51 @@
   };
   window.vmMore = function () { F().page++; renderStorefronts(); };
 
-  /* ---------- filter bar (under categories) ---------- */
+  /* ---------- filter pill (inside the categories strip) + active-filter chips ---------- */
   var barHtml = '';
   function chip(label, key) {
     return '<span class="vm-chip">' + esc(label) + '<button type="button" onclick="vmClear(\'' + key + '\')" aria-label="إزالة ' + escA(label) + '">✕</button></span>';
   }
+  function activeCount() {
+    var f = F(); return (f.sort !== 'default' ? 1 : 0) + ((f.min != null || f.max != null) ? 1 : 0) + (f.discount ? 1 : 0) + (f.used ? 1 : 0);
+  }
+  function ensurePill() {
+    var c = document.getElementById('categories-container'); if (!c) return;
+    var n = activeCount(), pill = document.getElementById('vm-filter-pill');
+    if (!pill || pill.parentElement !== c) {
+      pill = document.createElement('button'); pill.id = 'vm-filter-pill'; pill.type = 'button';
+      pill.setAttribute('aria-label', 'تصفية وترتيب'); pill.title = 'تصفية وترتيب';
+      pill.addEventListener('click', function () { vmOpenFilters(); });
+      var all = c.querySelector('#category-all-pill');
+      if (all) all.insertAdjacentElement('afterend', pill); else c.insertBefore(pill, c.firstChild);
+    }
+    var html = '<i class="fa-solid fa-sliders" aria-hidden="true"></i><span>تصفية</span>' + (n ? '<b class="vm-fb-count">' + n + '</b>' : '');
+    if (pill.__h !== html) { pill.innerHTML = html; pill.__h = html; }
+    var cls = 'vm-filter-pill shrink-0 h-9 px-3.5 rounded-full border text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition active:scale-95' + (n ? ' is-active' : '');
+    if (pill.className !== cls) pill.className = cls;
+  }
   function renderBar() {
     var st = document.getElementById('stories-container'), sec = st && st.closest('section');
     if (sec) sec.classList.toggle('vm-empty', !st.children.length);
+    ensurePill();
     var cats = document.querySelector('#app-root > section[aria-label="التصنيفات"]');
     if (!cats) return;
     var bar = document.getElementById('vm-filter-bar');
     if (!bar) {
       bar = document.createElement('section');
-      bar.id = 'vm-filter-bar'; bar.setAttribute('aria-label', 'التصفية والترتيب'); bar.className = 'vm-filter-bar';
+      bar.id = 'vm-filter-bar'; bar.setAttribute('aria-label', 'الفلاتر المفعّلة'); bar.className = 'vm-filter-bar';
       cats.insertAdjacentElement('afterend', bar);
     }
-    var f = F(), chips = [], n = 0;
-    if (f.sort !== 'default') { chips.push(chip(SORTS[f.sort], 'sort')); n++; }
-    if (f.min != null || f.max != null) {
-      chips.push(chip((f.min != null && f.max != null) ? f.min + ' – ' + f.max + ' ج.م' : f.min != null ? 'من ' + f.min + ' ج.م' : 'حتى ' + f.max + ' ج.م', 'price')); n++;
-    }
-    if (f.discount) { chips.push(chip('عروض وخصومات', 'discount')); n++; }
-    if (f.used) { chips.push(chip('مستعمل', 'used')); n++; }
-    // The filter button now lives in the top bar (#header-filter-btn); this row only shows the active filters, and only when there are some.
-    var hb = document.getElementById('header-filter-btn'), hc = document.getElementById('header-filter-count');
-    if (hc) hc.textContent = n ? String(n) : '';
-    if (hb) hb.classList.toggle('is-active', !!n);
-    var html = n ? '<div class="vm-fb-chips no-scrollbar">' + chips.join('') +
-      '<button type="button" class="vm-fb-clear" onclick="vmReset(true)">مسح الكل</button></div>' : '';
+    var f = F(), chips = [], n = activeCount();
+    if (f.sort !== 'default') chips.push(chip(SORTS[f.sort], 'sort'));
+    if (f.min != null || f.max != null) chips.push(chip((f.min != null && f.max != null) ? f.min + ' – ' + f.max + ' ج.م' : f.min != null ? 'من ' + f.min + ' ج.م' : 'حتى ' + f.max + ' ج.م', 'price'));
+    if (f.discount) chips.push(chip('عروض وخصومات', 'discount'));
+    if (f.used) chips.push(chip('مستعمل', 'used'));
+    var html = n ? '<div class="vm-fb-chips no-scrollbar">' + chips.join('') + '<button type="button" class="vm-fb-clear" onclick="vmReset(true)">مسح الكل</button></div>' : '';
+    bar.hidden = !n;
     if (html !== barHtml) { bar.innerHTML = html; barHtml = html; }
   }
+
   var _renderAll = window.renderAll;
   window.renderAll = function () { _renderAll(); renderBar(); };
 
@@ -183,6 +197,7 @@
       '<h5>خيارات</h5>' +
       '<label class="vm-check"><input type="checkbox" id="vm-discount"' + (draft.discount ? ' checked' : '') + ' onchange="vmDraftFlag()"><span>عروض وخصومات فقط</span></label>' +
       '<label class="vm-check"><input type="checkbox" id="vm-used"' + (draft.used ? ' checked' : '') + ' onchange="vmDraftFlag()"><span>مستعمل فقط</span></label>' +
+      (window.vmBlocked && window.vmBlocked.size() ? '<button type="button" class="vm-bl-link" onclick="closeModal();vmOpenBlocked()">المحظورون (' + window.vmBlocked.size() + ')</button>' : '') +
       '<div class="vm-actions"><button type="button" id="vm-apply" class="vm-apply" onclick="vmApply()">عرض النتائج</button><button type="button" class="vm-reset" onclick="vmReset()">إعادة ضبط</button></div></div>';
     openModal('تصفية وترتيب', body); refreshApply();
   };
@@ -335,7 +350,11 @@
   });
 
   /* ---------- init ---------- */
-  function init() { F(); bindSearch(); renderBar(); }
+  function init() {
+    F(); bindSearch(); renderBar();
+    var c = document.getElementById('categories-container');
+    if (c) { var t; new MutationObserver(function () { clearTimeout(t); t = setTimeout(ensurePill, 40); }).observe(c, { childList: true }); }
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.vmNorm = norm;
 })();

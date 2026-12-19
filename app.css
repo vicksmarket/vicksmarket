@@ -413,12 +413,23 @@ html.vm-privacy{filter:blur(22px)!important;pointer-events:none}
 .vm-rq-actions .is-danger{background:#e11d48;color:#fff}
 /* moderation:end */
 
-/* header-filter:start — filter/sort lives in the top bar; the products area keeps the first screen, footer links sit below it */
-#header-filter-btn{position:relative;width:40px;height:40px}
-#header-filter-btn.is-active{color:#ea580c}
-.dark #header-filter-btn.is-active{color:#fb923c}
-.vm-hf-count{position:absolute;top:3px;inset-inline-end:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#f97316;color:#fff;font-size:10px;font-weight:900;line-height:16px;text-align:center}
-.vm-hf-count:empty{display:none}
-.vm-filter-bar:empty{display:none}
-body:not(:is(.auth-view-active,.dashboard-view-active,.suggestions-view-active,.complaints-view-active,.story-view-active,.merchant-profile-view-active,.ai-chat-view-active)) #app-root>.vm-clean-catalog{min-height:calc(100dvh - 6rem)}
-/* header-filter:end */
+/* strip-footer:start — filter pill inside the strip, layout toggle alignment, footer order/spacing */
+.vm-filter-bar[hidden]{display:none!important}
+.vm-filter-bar{padding:6px 12px 8px;border-bottom:0}
+@media(min-width:640px){.vm-filter-bar{padding-inline:20px}}
+#categories-container>.vm-filter-pill{background:#fff7ed;border-color:#fed7aa;color:#ea580c;white-space:nowrap}
+.dark #categories-container>.vm-filter-pill{background:#431407;border-color:#9a3412;color:#fb923c}
+#categories-container>.vm-filter-pill i{font-size:12px;color:#f97316}
+#categories-container>.vm-filter-pill.is-active{background:#f97316;border-color:#f97316;color:#fff}
+#categories-container>.vm-filter-pill.is-active i{color:#fff}
+#categories-container>.vm-filter-pill .vm-fb-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#fff;color:#ea580c;font-size:10px;font-weight:900}
+.layout-swipe-toggle{top:13px}
+.vm-bl-link{align-self:flex-start;margin-top:8px;font-size:12px;font-weight:800;color:#ea580c}
+/* footer: links on one clean line, suggestions + complaints row at the bottom, clear of the floating assistant */
+#app-root>footer>div{gap:18px}
+#app-root>footer nav{flex-wrap:nowrap;white-space:nowrap;margin:0}
+#app-root>footer nav a{padding:6px 4px;font-size:13px}
+#app-root>footer>div>div{width:100%;max-width:340px;gap:10px}
+#footer-suggestions-btn,#footer-complaints-btn{flex:1 1 0;min-width:0;justify-content:center;white-space:nowrap;padding-inline:.75rem;gap:.375rem}
+@media(max-width:360px){#footer-suggestions-btn,#footer-complaints-btn{padding-inline:.5rem;font-size:11px}#app-root>footer nav a{font-size:12px}}
+/* strip-footer:end */
