@@ -163,7 +163,7 @@
       el.className = last.className; el.addEventListener('click', function (e) { e.preventDefault(); handler(); });
       last.insertAdjacentElement('afterend', el);
     }
-    ensure('vm-foot-blocked', 'المحظورون', window.vmOpenBlocked, true);
+    ensure('vm-foot-blocked', 'المحظورون', window.vmOpenBlocked, false); // footer link removed by request (window.vmOpenBlocked is kept)
     var m = me(); ensure('vm-foot-reports', 'البلاغات', window.vmOpenReports, !!(m && m.role === 'owner'));
   }
 

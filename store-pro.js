@@ -134,9 +134,12 @@
     }
     if (f.discount) { chips.push(chip('عروض وخصومات', 'discount')); n++; }
     if (f.used) { chips.push(chip('مستعمل', 'used')); n++; }
-    var html = '<button type="button" class="vm-fb-main" onclick="vmOpenFilters()"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>تصفية وترتيب</span>' +
-      (n ? '<b class="vm-fb-count">' + n + '</b>' : '') + '</button><div class="vm-fb-chips no-scrollbar">' + chips.join('') +
-      (n ? '<button type="button" class="vm-fb-clear" onclick="vmReset(true)">مسح الكل</button>' : '') + '</div>';
+    // The filter button now lives in the top bar (#header-filter-btn); this row only shows the active filters, and only when there are some.
+    var hb = document.getElementById('header-filter-btn'), hc = document.getElementById('header-filter-count');
+    if (hc) hc.textContent = n ? String(n) : '';
+    if (hb) hb.classList.toggle('is-active', !!n);
+    var html = n ? '<div class="vm-fb-chips no-scrollbar">' + chips.join('') +
+      '<button type="button" class="vm-fb-clear" onclick="vmReset(true)">مسح الكل</button></div>' : '';
     if (html !== barHtml) { bar.innerHTML = html; barHtml = html; }
   }
   var _renderAll = window.renderAll;

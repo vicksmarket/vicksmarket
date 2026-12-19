@@ -412,3 +412,13 @@ html.vm-privacy{filter:blur(22px)!important;pointer-events:none}
 .dark .vm-rq-actions button{background:#1e293b;color:#e2e8f0}
 .vm-rq-actions .is-danger{background:#e11d48;color:#fff}
 /* moderation:end */
+
+/* header-filter:start — filter/sort lives in the top bar; the products area keeps the first screen, footer links sit below it */
+#header-filter-btn{position:relative;width:40px;height:40px}
+#header-filter-btn.is-active{color:#ea580c}
+.dark #header-filter-btn.is-active{color:#fb923c}
+.vm-hf-count{position:absolute;top:3px;inset-inline-end:3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#f97316;color:#fff;font-size:10px;font-weight:900;line-height:16px;text-align:center}
+.vm-hf-count:empty{display:none}
+.vm-filter-bar:empty{display:none}
+body:not(:is(.auth-view-active,.dashboard-view-active,.suggestions-view-active,.complaints-view-active,.story-view-active,.merchant-profile-view-active,.ai-chat-view-active)) #app-root>.vm-clean-catalog{min-height:calc(100dvh - 6rem)}
+/* header-filter:end */
